@@ -19,6 +19,7 @@ nwr[historic=castle][tourism~"^(attraction|museum)$"][name](around:${radius},${l
 nwr[amenity=cinema][name](around:${radius},${lat},${lon});
 nwr[amenity=theatre][name][wikidata](around:${radius},${lat},${lon});
 nwr[amenity=library][name](around:${radius},${lat},${lon});
+nwr[leisure~"^(playground|indoor_play|trampoline_park|bowling_alley)$"][name](around:${radius},${lat},${lon});
 nwr[leisure~"^(sports_centre|ice_rink)$"][name][sport~"climbing|swimming|ice_skating"](around:${radius},${lat},${lon});
 );
 out center tags 800;`;
@@ -27,11 +28,15 @@ function kindOf(tags) {
   const sports = tags.sport?.split(';') ?? [];
   if (tags.historic === 'castle') return 'castle';
   if (tags.leisure === 'nature_reserve') return 'reserve';
+  if (tags.leisure === 'playground') return /nursery|school|football|mcdonald/i.test(tags.name) ? null : 'playground';
+  if (tags.leisure === 'indoor_play') return 'softplay';
+  if (tags.leisure === 'trampoline_park') return 'trampoline';
+  if (tags.leisure === 'bowling_alley') return 'bowling';
   if (['park', 'garden'].includes(tags.leisure)) return tags.leisure;
   if (['peak', 'beach'].includes(tags.natural)) return tags.natural;
   if (['museum', 'gallery', 'zoo', 'aquarium'].includes(tags.tourism)) return tags.tourism;
   if (['cinema', 'theatre'].includes(tags.amenity)) return tags.amenity;
-  if (tags.amenity === 'library') return /universit|college|school|law|advocate|herbarium/i.test(tags.name) ? null : 'library';
+  if (tags.amenity === 'library') return /universit|college|school|law|advocate|herbarium/i.test(`${tags.name} ${tags.operator}`) ? null : 'library';
   if (sports.includes('ice_skating')) return 'ice';
   if (sports.includes('climbing')) return 'climbing';
   if (sports.includes('swimming')) return 'swimming';
@@ -82,13 +87,16 @@ function tidy(elements, lat, lon) {
 
 export const getPlaces = () => load('places')?.items ?? [];
 
+// The version changes when new kinds of place are added, so saved lists are fetched again.
+const cacheKey = ({ lat, lon }) => `${lat},${lon},v2`;
+
 let lastAttempt = 0;
 let attemptedFor = '';
 
 export async function refreshPlaces() {
   const location = getLocation();
   if (!location) return;
-  const key = `${location.lat},${location.lon}`;
+  const key = cacheKey(location);
   const cached = load('places');
   if (cached?.key === key && Date.now() - cached.fetchedAt < MAX_AGE) return;
   if (attemptedFor === key && Date.now() - lastAttempt < RETRY_AFTER) return;
@@ -100,6 +108,6 @@ export async function refreshPlaces() {
     if (items.length >= ENOUGH) break;
   }
   const current = getLocation();
-  if (`${current?.lat},${current?.lon}` !== key) return;
+  if (!current || cacheKey(current) !== key) return;
   save('places', { key, fetchedAt: Date.now(), items });
 }

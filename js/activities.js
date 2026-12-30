@@ -1,4 +1,4 @@
-import { load, save } from './store.js';
+import { load, prefs, save } from './store.js';
 import { getPlaces } from './places.js';
 import { $, fit, formatDistance, formatLocal, h, iconButton } from './ui.js';
 import { getLocation, getWeather, localNow } from './weather.js';
@@ -6,57 +6,107 @@ import { getLocation, getWeather, localNow } from './weather.js';
 const SHOWN = 5;
 
 // kind    needs a nearby place of that kind; without it the idea works anywhere
+// ages    youngest and oldest it suits, everyone by default
 // out     outdoors, so only offered when the weather allows
 // months  northern-hemisphere months, shifted by six in the south; in-season ideas are favoured
-// min/max temperature range in °C, clear/snow/dark conditions, from/until hours of the day
+// min/max temperature range in °C, clear/snow/dark/drizzle conditions, from/until hours of the day
+const ADULT = 18;
 const IDEAS = [
-  { kind: 'peak', out: true, text: 'Climb to the top', min: -4, until: 15 },
-  { kind: 'peak', out: true, text: (sky) => `Watch the sunset at ${formatLocal(sky.sunset)}`, clear: true, beforeSunset: 4 },
-  { kind: 'park', out: true, text: 'Go for a walk', min: -4 },
+  { kind: 'playground', ages: [1, 11], out: true, text: 'Go to the playground', min: 1 },
+  { kind: 'park', ages: [2, 8], out: true, text: 'Put wellies on and jump in puddles', drizzle: true, min: 4 },
+  { kind: 'park', ages: [3, 10], out: true, text: 'Take scooters or bikes', min: 3 },
+  { kind: 'park', ages: [3, 10], out: true, text: 'Go on a bug hunt', months: [4, 5, 6, 7, 8, 9], min: 10 },
+  { kind: 'park', ages: [2, 11], out: true, text: 'Collect conkers and leaves', months: [9, 10, 11] },
+  { kind: 'park', ages: [3, 10], out: true, text: 'Go on a winter scavenger hunt', months: [12, 1, 2], min: -2 },
+  { kind: 'park', ages: [11, ADULT], out: true, text: 'Go for a walk', min: -4 },
   { kind: 'park', out: true, text: 'Take a picnic', months: [5, 6, 7, 8, 9], min: 17 },
-  { kind: 'park', out: true, text: 'See the autumn leaves', months: [10, 11] },
-  { kind: 'park', out: true, text: 'Look for blossom', months: [4, 5] },
-  { kind: 'park', out: true, text: 'Wrap up for a winter walk', months: [12, 1, 2], max: 7 },
-  { kind: 'beach', out: true, text: 'Walk along the shore', min: 0 },
-  { kind: 'beach', out: true, text: 'Spend the afternoon on the sand', months: [6, 7, 8], min: 20 },
-  { kind: 'reserve', out: true, text: 'Go birdwatching', min: 0 },
+  { kind: 'park', ages: [11, ADULT], out: true, text: 'See the autumn leaves', months: [10, 11] },
+  { kind: 'park', ages: [8, ADULT], out: true, text: 'Look for blossom', months: [4, 5] },
+  { kind: 'park', ages: [11, ADULT], out: true, text: 'Wrap up for a winter walk', months: [12, 1, 2], max: 7 },
+  { kind: 'peak', ages: [7, ADULT], out: true, text: 'Climb to the top', min: -4, until: 15 },
+  { kind: 'peak', ages: [7, ADULT], out: true, text: (sky) => `Watch the sunset at ${formatLocal(sky.sunset)}`, clear: true, beforeSunset: 4 },
+  { kind: 'beach', ages: [2, 11], out: true, text: 'Hunt for shells', min: 3 },
+  { kind: 'beach', ages: [2, 11], out: true, text: 'Build sandcastles', months: [5, 6, 7, 8, 9], min: 16 },
+  { kind: 'beach', ages: [11, ADULT], out: true, text: 'Walk along the shore', min: 0 },
+  { kind: 'beach', ages: [11, ADULT], out: true, text: 'Spend the afternoon on the sand', months: [6, 7, 8], min: 20 },
+  { kind: 'reserve', ages: [4, 11], out: true, text: 'Go on a nature walk with a spotting list', min: 3 },
+  { kind: 'reserve', ages: [8, ADULT], out: true, text: 'Go birdwatching', min: 0 },
   { kind: 'garden', out: true, text: 'See what’s in flower', months: [3, 4, 5, 6, 7, 8, 9], until: 16 },
-  { kind: 'garden', out: true, text: 'Look for snowdrops', months: [1, 2], until: 15 },
-  { kind: 'castle', out: true, text: 'Look around the castle', until: 15 },
+  { kind: 'garden', ages: [3, ADULT], out: true, text: 'Look for snowdrops', months: [1, 2], until: 15 },
+  { kind: 'castle', ages: [3, 11], out: true, text: 'Play knights at the castle', until: 15 },
+  { kind: 'castle', ages: [9, ADULT], out: true, text: 'Look around the castle', until: 15 },
   { kind: 'zoo', out: true, text: 'See the animals', min: 5, until: 14 },
-  { kind: 'museum', text: 'Look around the museum', until: 16 },
-  { kind: 'gallery', text: 'See some art', until: 16 },
   { kind: 'aquarium', text: 'See the fish', until: 16 },
-  { kind: 'library', text: 'Find something new to read', until: 16 },
-  { kind: 'cinema', text: 'See a film', from: 10, until: 21 },
-  { kind: 'theatre', text: 'See what’s on tonight', from: 12, until: 19 },
-  { kind: 'climbing', text: 'Go climbing', until: 20 },
-  { kind: 'swimming', text: 'Go for a swim', until: 19 },
-  { kind: 'ice', text: 'Go ice skating', months: [11, 12, 1, 2], until: 19 },
+  { kind: 'softplay', ages: [1, 8], text: 'Burn off some energy at soft play', until: 16 },
+  { kind: 'trampoline', ages: [5, ADULT], text: 'Go trampolining', until: 18 },
+  { kind: 'trampoline', ages: [2, 7], text: 'Try a session for younger children', until: 16 },
+  { kind: 'bowling', ages: [4, 11], text: 'Go bowling, with the bumpers up', until: 17 },
+  { kind: 'bowling', ages: [8, ADULT], text: 'Go bowling', from: 10, until: 21 },
+  { kind: 'museum', ages: [3, 11], text: 'Pick three favourite things to find', until: 15 },
+  { kind: 'museum', ages: [8, ADULT], text: 'Look around the museum', until: 16 },
+  { kind: 'gallery', ages: [4, 11], text: 'Look at some art, then draw your own', until: 15 },
+  { kind: 'gallery', ages: [10, ADULT], text: 'See some art', until: 16 },
+  { kind: 'library', ages: [1, 7], text: 'Choose some new picture books', until: 16 },
+  { kind: 'library', ages: [7, ADULT], text: 'Find something new to read', until: 16 },
+  { kind: 'cinema', ages: [4, 11], text: 'See a family film', from: 9, until: 16 },
+  { kind: 'cinema', ages: [10, ADULT], text: 'See a film', from: 10, until: 21 },
+  { kind: 'theatre', ages: [3, 11], text: 'Check for a children’s show', from: 9, until: 14 },
+  { kind: 'theatre', ages: [12, ADULT], text: 'See what’s on tonight', from: 12, until: 19 },
+  { kind: 'climbing', ages: [4, 9], text: 'Try climbing, but check the minimum age', until: 16 },
+  { kind: 'climbing', ages: [8, ADULT], text: 'Go climbing', until: 20 },
+  { kind: 'swimming', ages: [0, 11], text: 'Go for a splash', until: 17 },
+  { kind: 'swimming', ages: [8, ADULT], text: 'Go for a swim', until: 19 },
+  { kind: 'ice', ages: [4, ADULT], text: 'Go ice skating', months: [11, 12, 1, 2], until: 17 },
 
-  { name: 'Go sledging', out: true, text: 'There’s snow on the way', snow: true },
-  { name: 'Build a snowman', out: true, text: 'There’s snow on the way', snow: true },
-  { name: 'Go stargazing', out: true, text: 'Clear skies tonight', clear: true, dark: true, from: 16 },
-  { name: 'Fly a kite', out: true, text: 'There’s a good breeze', windy: true, min: 4 },
-  { name: 'Go for a bike ride', out: true, text: 'Find a route you haven’t tried', min: 6 },
+  { name: 'Go sledging', ages: [3, ADULT], out: true, text: 'There’s snow on the way', snow: true },
+  { name: 'Build a snowman', ages: [2, ADULT], out: true, text: 'There’s snow on the way', snow: true },
+  { name: 'Go stargazing', ages: [4, ADULT], out: true, text: 'Clear skies tonight', clear: true, dark: true, from: 16 },
+  { name: 'Fly a kite', ages: [4, ADULT], out: true, text: 'There’s a good breeze', windy: true, min: 4 },
+  { name: 'Play in the sprinkler', ages: [1, 10], out: true, text: 'Or fill the paddling pool', min: 21 },
+  { name: 'Draw with chalk outside', ages: [2, 10], out: true, text: 'Hopscotch, roads or a treasure map', min: 9 },
+  { name: 'Go for a bike ride', ages: [8, ADULT], out: true, text: 'Find a route you haven’t tried', min: 6 },
   { name: 'Have a barbecue', out: true, text: 'Warm enough to eat outside', months: [5, 6, 7, 8], min: 18 },
-  { name: 'Pick blackberries', out: true, text: 'Ripe in the hedgerows now', months: [8, 9], temperate: true },
-  { name: 'Plant bulbs', out: true, text: 'In the ground now for spring', months: [10, 11], temperate: true },
-  { name: 'Sow some seeds', out: true, text: 'Growing season is starting', months: [3, 4, 5], min: 8, temperate: true },
+  { name: 'Pick blackberries', ages: [3, ADULT], out: true, text: 'Ripe in the hedgerows now', months: [8, 9], temperate: true },
+  { name: 'Plant bulbs', ages: [3, ADULT], out: true, text: 'In the ground now for spring', months: [10, 11], temperate: true },
+  { name: 'Sow some seeds', ages: [3, ADULT], out: true, text: 'Growing season is starting', months: [3, 4, 5], min: 8, temperate: true },
 
-  { name: 'Make marmalade', text: 'Seville oranges are in season', months: [1, 2], temperate: true },
-  { name: 'Make pancakes', text: 'For a slow start', until: 11 },
-  { name: 'Bake a loaf of bread', text: 'Good use of an afternoon in', until: 16 },
-  { name: 'Cook a slow stew', text: 'Cold-weather cooking', months: [11, 12, 1, 2, 3], max: 10, until: 17 },
-  { name: 'Mull some wine', text: 'Or cider, or apple juice', months: [12], from: 14, temperate: true },
-  { name: 'Make soup from the squash glut', text: 'Pumpkins are in season', months: [10, 11], until: 18, temperate: true },
-  { name: 'Make ice cream', text: 'It’s hot out', min: 23 },
-  { name: 'Play a board game', text: 'Phones away' },
-  { name: 'Start a new book', text: 'Give it fifty pages' },
-  { name: 'Listen to an album', text: 'Start to finish' },
-  { name: 'Try a new coffee recipe', text: 'Then add it to the board', until: 15 },
-  { name: 'Plan a summer trip', text: 'Something to look forward to', months: [1, 2, 3] },
+  { name: 'Build a den', ages: [3, 10], text: 'Sofa cushions, blankets and a torch' },
+  { name: 'Set up a treasure hunt', ages: [3, 10], text: 'Hide clues around the house', until: 18 },
+  { name: 'Make something from cardboard boxes', ages: [3, 10], text: 'A rocket, a shop or a robot', until: 18 },
+  { name: 'Put on a puppet show', ages: [3, 9], text: 'Old socks make good puppets', until: 18 },
+  { name: 'Have a kitchen disco', ages: [1, 10], text: 'Take turns to choose the songs', until: 18 },
+  { name: 'Make playdough', ages: [2, 7], text: 'Flour, salt, water and a little oil', until: 17 },
+  { name: 'Get the paints out', ages: [2, 10], text: 'Cover the table first', until: 17 },
+  { name: 'Make paper planes', ages: [4, 12], text: 'See whose goes furthest' },
+  { name: 'Cut out paper snowflakes', ages: [4, 12], text: 'Stick them on the windows', months: [12, 1] },
+  { name: 'Make a bird feeder', ages: [3, 12], text: 'Birds need the food in winter', months: [11, 12, 1, 2], until: 17 },
+  { name: 'Decorate some eggs', ages: [3, 12], text: 'Ready for Easter', months: [3, 4], until: 17, hemisphere: 'both' },
+  { name: 'Carve a pumpkin', ages: [4, ADULT], text: 'Save the seeds for roasting', months: [10], until: 18, hemisphere: 'both' },
+  { name: 'Bake biscuits', ages: [3, ADULT], text: 'Everyone gets to cut shapes', until: 17 },
+  { name: 'Make ice lollies', ages: [2, 12], text: 'Freeze some juice for later', min: 21, until: 16 },
+  { name: 'Make hot chocolate', ages: [3, ADULT], text: 'Good for warming up', months: [11, 12, 1, 2], max: 8, until: 18 },
+  { name: 'Do a jigsaw', ages: [3, ADULT], text: 'Start with the edges' },
+  { name: 'Read a bedtime story', ages: [0, 9], text: 'Let them choose', from: 17 },
+
+  { name: 'Make marmalade', ages: [12, ADULT], text: 'Seville oranges are in season', months: [1, 2], temperate: true },
+  { name: 'Make pancakes', ages: [2, ADULT], text: 'For a slow start', until: 11 },
+  { name: 'Bake a loaf of bread', ages: [4, ADULT], text: 'Kneading takes all hands', until: 16 },
+  { name: 'Cook a slow stew', ages: [14, ADULT], text: 'Cold-weather cooking', months: [11, 12, 1, 2, 3], max: 10, until: 17 },
+  { name: 'Mull some wine', ages: [ADULT, ADULT], text: 'Or cider', months: [12], from: 14, hemisphere: 'both' },
+  { name: 'Make soup from the squash glut', ages: [10, ADULT], text: 'Pumpkins are in season', months: [10, 11], until: 18, temperate: true },
+  { name: 'Make ice cream', ages: [8, ADULT], text: 'It’s hot out', min: 23 },
+  { name: 'Play a board game', ages: [4, ADULT], text: 'Let the youngest go first' },
+  { name: 'Start a new book', ages: [9, ADULT], text: 'Give it fifty pages' },
+  { name: 'Listen to an album', ages: [13, ADULT], text: 'Start to finish' },
+  { name: 'Try a new coffee recipe', ages: [ADULT, ADULT], text: 'Then add it to the board', until: 15 },
+  { name: 'Plan a summer trip', ages: [14, ADULT], text: 'Something to look forward to', months: [1, 2, 3] },
 ];
+
+// Map data doesn't say who a place is for, so go by the name.
+function suitsPlace(name, [youngest]) {
+  if (youngest < 12 && /surgeon|anatom|whisk|distill|brew|\bgin\b|\bwar\b|prison|police|dungeon|library of\b/i.test(name)) return false;
+  return youngest < 3 || !/baby|toddler/i.test(name);
+}
 
 const isWet = (hour) => hour.chance >= 50 || hour.rain >= 0.3 || hour.code >= 51;
 const isSnow = (hour) => [71, 73, 75, 77, 85, 86].includes(hour.code);
@@ -94,6 +144,7 @@ export function readSky(weather, nowIso) {
     gale: wind > 50,
     bitter: feels < -8,
     thunder,
+    drizzle: window.every((hour) => hour.rain < 1.5 && !isSnow(hour)),
     snow: window.some(isSnow),
     clear: average(usable.map((hour) => hour.cloud)) < 45,
     clearNight: evening.length > 0 && average(evening.map((hour) => hour.cloud)) < 35 && !evening.some(isWet),
@@ -121,15 +172,23 @@ function summary(sky) {
   return `Best outside between ${formatLocal(first.time)} and ${formatLocal(end)}.`;
 }
 
-function suits(idea, sky, month, tropical) {
-  if (idea.months && !idea.months.includes(month)) return false;
+// Ideas for the same kind of place split the ages between them. The youngest decides the wording, and
+// older ones can come along if any idea for that place suits them.
+const oldestFor = (idea) => Math.max(...IDEAS.filter((other) => other === idea || (idea.kind && other.kind === idea.kind)).map((other) => other.ages?.[1] ?? ADULT));
+
+function suits(idea, sky, { month, calendarMonth, tropical, ages: [youngest, oldest] }) {
+  const [from, to] = idea.ages ?? [0, ADULT];
+  if (youngest < from || youngest > to || oldest > oldestFor(idea)) return false;
+  // Holidays fall on the same date everywhere; everything else follows the season.
+  if (idea.months && !idea.months.includes(idea.hemisphere === 'both' ? calendarMonth : month)) return false;
   if (idea.temperate && tropical) return false;
   if (idea.from !== undefined && sky.hour < idea.from) return false;
   if (idea.until !== undefined && sky.hour >= idea.until) return false;
   if (idea.min !== undefined && sky.temp < idea.min) return false;
   if (idea.max !== undefined && sky.temp > idea.max) return false;
-  if (idea.dark) return sky.clearNight;
+  if (idea.dark) return sky.clearNight && (youngest >= 8 || sky.hour < 19);
   if (idea.snow) return sky.snow && !sky.dark && !sky.gale && !sky.bitter;
+  if (idea.drizzle) return sky.drizzle && !sky.dark && !sky.outdoors && !sky.gale && !sky.bitter && !sky.thunder;
   if (idea.out && (sky.dark || !sky.outdoors)) return false;
   if (idea.clear && !sky.clear) return false;
   if (idea.windy && !sky.windy) return false;
@@ -151,15 +210,15 @@ const weighted = (seed, items, weight) => items
   .sort((a, b) => b.rank - a.rank)
   .map(({ item }) => item);
 
-export function suggest({ sky, places, lat, seed }) {
+export function suggest({ sky, places, lat, seed, ages }) {
   const calendarMonth = Number(sky.nowIso.slice(5, 7));
   const month = lat < 0 ? ((calendarMonth + 5) % 12) + 1 : calendarMonth;
   const tropical = Math.abs(lat) < 23.5;
 
-  const options = IDEAS.filter((idea) => suits(idea, sky, month, tropical)).flatMap((idea) => {
+  const options = IDEAS.filter((idea) => suits(idea, sky, { month, calendarMonth, tropical, ages })).flatMap((idea) => {
     const text = typeof idea.text === 'function' ? idea.text(sky) : idea.text;
     if (!idea.kind) return [{ ...idea, text }];
-    const nearby = places.filter((place) => place.kind === idea.kind);
+    const nearby = places.filter((place) => place.kind === idea.kind && suitsPlace(place.name, ages));
     const [place] = weighted(`${seed}|${idea.kind}`, nearby, (item) => 1 / (1 + item.km / 3));
     return place ? [{ ...idea, text, name: place.name, km: place.km }] : [];
   });
@@ -198,7 +257,7 @@ export function renderActivities() {
   const today = nowIso.slice(0, 10);
   const shuffled = load('shuffle');
   const seed = `${today}|${shuffled?.date === today ? shuffled.count : 0}`;
-  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed });
+  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages: prefs().ages });
   root.replaceChildren(h('p.quiet', {}, summary(sky)), h('ul', {}, ideas.map((idea) => row(idea, location.name))));
   fit(root);
 }

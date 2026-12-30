@@ -71,6 +71,24 @@ function displaySection(refresh) {
     : 'This browser can’t keep the screen awake. On an iPad, set Auto-Lock to Never in the Settings app instead.'));
 }
 
+function agesSection(refresh) {
+  const select = (label, index) => h('label', {}, label, h('select', {
+    onchange: (event) => {
+      const ages = [...prefs().ages];
+      ages[index] = Number(event.target.value);
+      // Moving one end past the other brings it along.
+      if (ages[0] > ages[1]) ages[1 - index] = ages[index];
+      setPref('ages', ages);
+      refresh();
+      youngest.lastChild.value = ages[0];
+      oldest.lastChild.value = ages[1];
+    },
+  }, Array.from({ length: 19 }, (_, age) => h('option', { value: age, selected: age === prefs().ages[index] }, age === 18 ? 'Adult' : age === 0 ? 'Under 1' : String(age)))));
+  const youngest = select('Youngest', 0);
+  const oldest = select('Oldest', 1);
+  return h('section', {}, h('h3', {}, 'Things to do'), h('p.quiet', {}, 'Suggestions suit everyone in this age range.'), h('div.row.pairs', {}, youngest, oldest));
+}
+
 function fontSection(refresh) {
   const names = getFontNames();
   const status = h('p.quiet', { role: 'status' }, names.length ? names.join(', ') : 'Built-in font. To use your own, choose its Regular, Medium and Semibold files together.');
@@ -134,7 +152,7 @@ function spotifySection(refresh) {
 }
 
 export function openSettings(refresh, section) {
-  openDialog('Settings', locationSection(refresh), displaySection(refresh), fontSection(refresh), calendarSection(refresh), spotifySection(refresh),
+  openDialog('Settings', locationSection(refresh), agesSection(refresh), displaySection(refresh), fontSection(refresh), calendarSection(refresh), spotifySection(refresh),
     h('p.quiet.credits', {}, 'Everything is stored in this browser. Forecast by ',
       h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), '. Places © ',
       h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap contributors'), '.'));

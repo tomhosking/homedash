@@ -22,6 +22,8 @@ const region = new Intl.Locale(navigator.language).maximize().region;
 const DEFAULTS = {
   theme: 'auto',
   awake: true,
+  // Youngest and oldest, where 18 stands for any adult.
+  ages: [4, 6],
   clock: new Intl.DateTimeFormat(navigator.language, { hour: 'numeric' }).resolvedOptions().hour12 ? '12' : '24',
   temperature: region === 'US' ? 'f' : 'c',
   distance: ['US', 'GB'].includes(region) ? 'mi' : 'km',

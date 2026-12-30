@@ -45,7 +45,7 @@ The built-in font is Futura on Apple devices, and [Jost](https://github.com/inde
 
 ## How activities are chosen
 
-Ideas come from the list in [`js/activities.js`](js/activities.js). Each one can depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a hill, museum or climbing wall. The picks stay the same all day unless the weather changes or you shuffle them.
+Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has an age range, and has to suit everyone between the youngest and oldest set under **Things to do** in settings (4 to 6 to begin with). It can also depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a playground, museum or soft play centre. Opening times and age limits aren't checked, so look before you set off. The picks stay the same all day unless the weather changes or you shuffle them.
 
 ## What leaves the browser
 
