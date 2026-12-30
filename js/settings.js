@@ -1,5 +1,6 @@
 import { disconnectGoogle, fetchCalendars, getCalendars, google, toggleCalendar } from './calendar.js';
 import { chooseFont, getFontNames, resetFont } from './font.js';
+import { addVenue, getVenues, removeVenue } from './local.js';
 import { redirectUri } from './oauth.js';
 import { spotify } from './spotify.js';
 import { prefs, setPref } from './store.js';
@@ -79,7 +80,33 @@ function agesSection(refresh) {
   }, Array.from({ length: 19 }, (_, age) => h('option', { value: age, selected: age === prefs().ages[index] }, age === 18 ? 'Adult' : age === 0 ? 'Under 1' : String(age)))));
   const youngest = select('Youngest', 0);
   const oldest = select('Oldest', 1);
-  return h('section', {}, h('h3', {}, 'Things to do'), h('p.quiet', {}, 'Suggestions suit everyone in this age range.'), h('div.row.pairs', {}, youngest, oldest));
+  return h('section', {}, h('h3', {}, 'Things to do'), h('p.quiet', {}, 'Suggestions suit everyone in this age range. Local events may suit only some, and then show their ages.'), h('div.row.pairs', {}, youngest, oldest));
+}
+
+function venuesSection(refresh) {
+  const list = h('ul.venues');
+  const status = h('p.quiet', { role: 'status' });
+  const input = h('input', { type: 'text', inputMode: 'url', placeholder: 'Venue website', ariaLabel: 'Venue website', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+  const fill = () => list.replaceChildren(...getVenues().map(({ host }) => h('li', {}, h('span', {}, host.replace(/^www\./, '')),
+    button('Remove', () => { removeVenue(host); fill(); refresh(); }, { ariaLabel: `Remove ${host}` }))));
+  const add = async (event) => {
+    event.preventDefault();
+    if (!input.value.trim()) return;
+    status.textContent = 'Looking for events…';
+    try {
+      await addVenue(input.value.trim());
+      status.textContent = '';
+      input.value = '';
+      fill();
+      refresh();
+    } catch {
+      status.textContent = 'No events calendar found that homedash can read. Many websites don’t have one.';
+    }
+  };
+  fill();
+  return h('section', {}, h('h3', {}, 'Local events'),
+    h('p.quiet', {}, 'Junior parkruns nearby are included. You can also add venues whose websites publish a calendar: ', h('a', { href: `${README}#local-events`, target: '_blank', rel: 'noopener' }, 'which ones work'), '.'),
+    list, h('form.inline', { onsubmit: add }, input, h('button', { type: 'submit' }, 'Add')), status);
 }
 
 function fontSection(refresh) {
@@ -172,9 +199,10 @@ function spotifySection(refresh) {
 }
 
 export function openSettings(refresh, section) {
-  openDialog('Settings', locationSection(refresh), agesSection(refresh), displaySection(refresh), fontSection(refresh), calendarSection(refresh), spotifySection(refresh),
+  openDialog('Settings', locationSection(refresh), agesSection(refresh), venuesSection(refresh), displaySection(refresh), fontSection(refresh), calendarSection(refresh), spotifySection(refresh),
     h('p.quiet.credits', {}, 'Everything is stored in this browser. Forecast by ',
       h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), '. Places © ',
-      h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap contributors'), '.'));
+      h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap contributors'), '. Junior parkruns from ',
+      h('a', { href: 'https://www.parkrun.com/', target: '_blank', rel: 'noopener' }, 'parkrun'), '.'));
   if (section) $(section).scrollIntoView();
 }

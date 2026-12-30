@@ -53,13 +53,21 @@ The built-in font is Futura on Apple devices, and [Jost](https://github.com/inde
 
 ## How activities are chosen
 
-Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has an age range, and has to suit everyone between the youngest and oldest set under **Things to do** in settings (4 to 6 to begin with). It can also depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a playground, museum or soft play centre. Opening times and age limits aren't checked, so look before you set off. The picks stay the same all day unless the weather changes or you shuffle them.
+Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has an age range, and has to suit everyone between the youngest and oldest set under **Things to do** in settings (4 to 6 to begin with). It can also depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a playground, museum or soft play centre. Up to two of the three can be local events (below). Opening times and age limits aren't checked, so look before you set off. The picks stay the same all day unless the weather changes or you shuffle them.
+
+### Local events
+
+Events later today come first. If there are none, one from the next day with something on takes a single place, so there is time to plan. An event only has to suit someone in the age range, and shows its ages when it doesn't suit everyone.
+
+- **Junior parkruns** within 10 km show automatically in the UK and Ireland, for ages 4 to 14, unless rain or a gale is forecast. They are free, but register first, and check the linked page in case a week is cancelled.
+- **Venues** are added in settings, under **Local events**. This works for websites that use [The Events Calendar](https://theeventscalendar.com/), a common WordPress plugin. To test one, open `https://<website>/wp-json/tribe/events/v1/events`: if you see a page of data rather than an error, it should work. Ages are read from each event's description. For children under 12, events that mention neither ages nor children are left out.
 
 ## What leaves the browser
 
 homedash has no server of its own, so nothing is sent to one. The browser talks to these services directly:
 
 - Your location, rounded to about 1 km, goes to [Open-Meteo](https://open-meteo.com/) for the forecast and to [Overpass](https://overpass-api.de/) for nearby places from [OpenStreetMap](https://www.openstreetmap.org/copyright). **Use my location** also sends it to [BigDataCloud](https://www.bigdatacloud.com/) to look up the town's name.
+- The full list of parkruns is downloaded from [parkrun](https://www.parkrun.com/) and searched in the browser, so your location isn't sent. Venues you add are asked for their events for the next week.
 - Calendar and playback requests go directly to Google and Spotify.
 
 ## Run it locally

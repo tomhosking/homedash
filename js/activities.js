@@ -1,9 +1,12 @@
 import { load, prefs, save } from './store.js';
+import { getLocalEvents } from './local.js';
 import { getPlaces } from './places.js';
 import { $, fit, formatDistance, formatLocal, h, iconButton } from './ui.js';
 import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
 const SHOWN = 3;
+const EVENTS_TODAY = 2;
+const EVENTS_LATER = 1;
 
 // kind    needs a nearby place of that kind; without it the idea works anywhere
 // ages    youngest and oldest it suits, everyone by default
@@ -191,7 +194,7 @@ const weighted = (seed, items, weight) => items
   .sort((a, b) => b.rank - a.rank)
   .map(({ item }) => item);
 
-export function suggest({ sky, places, lat, seed, ages }) {
+export function suggest({ sky, places, lat, seed, ages, count }) {
   const calendarMonth = Number(sky.nowIso.slice(5, 7));
   const month = lat < 0 ? ((calendarMonth + 5) % 12) + 1 : calendarMonth;
   const tropical = Math.abs(lat) < 23.5;
@@ -212,8 +215,29 @@ export function suggest({ sky, places, lat, seed, ages }) {
   });
   const outdoor = distinct.filter((idea) => idea.out);
   const indoor = distinct.filter((idea) => !idea.out);
-  const wanted = Math.min(outdoor.length, Math.max(2, SHOWN - indoor.length));
-  return [...outdoor.slice(0, wanted), ...indoor.slice(0, SHOWN - wanted)];
+  const wanted = Math.min(outdoor.length, Math.max(1, count - 1, count - indoor.length));
+  return [...outdoor.slice(0, wanted), ...indoor.slice(0, count - wanted)];
+}
+
+// Different events each time the ideas are shuffled, with one of each kind before any repeats.
+function pickEvents(events, seed) {
+  const titles = new Set();
+  return weighted(seed, events.map((event) => ({ ...event, name: event.title, text: event.place })), (event) => 1 / (1 + (event.km ?? 0) / 3))
+    .filter(({ title }) => !titles.has(title) && titles.add(title))
+    .slice(0, events[0]?.today ? EVENTS_TODAY : EVENTS_LATER)
+    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+}
+
+function eventRow(event, [youngest, oldest]) {
+  const day = event.today ? 'Today' : event.tomorrow ? 'Tomorrow' : new Date(`${event.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
+  const place = event.place || (event.url && new URL(event.url).host.replace(/^www\./, ''));
+  const [from, to] = event.ages ?? [0, ADULT];
+  const ages = (from > youngest || to < oldest) && `ages ${to === ADULT ? `${from}+` : `${from}–${to}`}`;
+  const rest = [event.km !== undefined && formatDistance(event.km), ages].filter(Boolean);
+  return h('li', { 'data-row': 'event', 'data-keep': '' }, event.title, ' ', h('small', {},
+    h('b.when', {}, event.time ? `${day} ${formatLocal(event.time)}` : day), place && ', ',
+    place && (event.url ? h('a', { href: event.url, target: '_blank', rel: 'noopener' }, place) : place),
+    rest.map((text) => `, ${text}`)));
 }
 
 // What to do comes first, then where or how.
@@ -239,8 +263,12 @@ export function renderActivities() {
   const today = nowIso.slice(0, 10);
   const shuffled = load('shuffle');
   const seed = `${today}|${shuffled?.date === today ? shuffled.count : 0}`;
-  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages: prefs().ages });
-  root.replaceChildren(h('ul', {}, ideas.map((idea) => row(idea, location.name))));
+  const { ages } = prefs();
+  const events = pickEvents(getLocalEvents({ nowIso, hours: weather.hours, ages }), seed);
+  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages, count: SHOWN - events.length });
+  const eventRows = events.map((event) => eventRow(event, ages));
+  const ideaRows = ideas.map((idea) => row(idea, location.name));
+  root.replaceChildren(h('ul', {}, events[0]?.today ? [eventRows, ideaRows].flat() : [ideaRows, eventRows].flat()));
   fit(root);
 }
 

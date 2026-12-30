@@ -4,6 +4,7 @@ import { refreshEvents, renderEvents } from './calendar.js';
 import { editRecipe, renderCoffee } from './coffee.js';
 import { applyFont } from './font.js';
 import { setUpFullscreen } from './fullscreen.js';
+import { refreshLocal } from './local.js';
 import { finishSignIn } from './oauth.js';
 import { refreshPlaces } from './places.js';
 import { openCalendars, openSettings } from './settings.js';
@@ -62,8 +63,7 @@ let eventsAt = 0;
 async function updateWeather() {
   if (Date.now() - (getWeather()?.fetchedAt ?? 0) >= WEATHER_EVERY) await refreshWeather().catch(report);
   render();
-  await refreshPlaces().catch(report);
-  renderActivities();
+  await Promise.all([refreshPlaces, refreshLocal].map((refresh) => refresh().catch(report).then(renderActivities)));
 }
 
 async function updateEvents() {

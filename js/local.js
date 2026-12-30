@@ -1,0 +1,157 @@
+import { distanceKm } from './places.js';
+import { load, save } from './store.js';
+import { getLocation, getWeather, isWet, localNow } from './weather.js';
+
+const DAYS_AHEAD = 7;
+const HOUR = 3600e3;
+const RETRY_AFTER = 30 * 60e3;
+const PARKRUN = 'https://images.parkrun.com/events.json';
+const PARKRUN_JUNIOR = 2;
+const PARKRUN_KM = 10;
+// Junior parkruns start at 09:30 on Sundays in the UK and Ireland. Other countries set their own times.
+const PARKRUN_SITES = { 97: 'www.parkrun.org.uk', 42: 'www.parkrun.ie' };
+const ADULT = 18;
+
+const CHILDREN = /\b(famil(y|ies)|child(ren)?|kids?|toddlers?|bab(y|ies)|juniors?|storytime|story time|bookbug|rhyme ?time|puppets?|half[- ]term|easter egg|santa)\b/i;
+const NOT_CHILDREN = /\b(adults? only|for adults|over[- ]18s?|18\+|dementia|wedding|webinar|online)\b/i;
+const OFF = /\b(cancelled|canceled|postponed|sold out|fully booked)\b/i;
+
+const addDays = (date, days) => new Date(Date.parse(`${date}T12:00Z`) + days * 86400e3).toISOString().slice(0, 10);
+const weekday = (date) => new Date(`${date}T12:00Z`).getUTCDay();
+
+// Venues: [{ host, fetchedAt, events }]
+export const getVenues = () => load('venues', []);
+export const removeVenue = (host) => save('venues', getVenues().filter((venue) => venue.host !== host));
+
+const plain = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+
+export function readAges(text) {
+  const range = text.match(/\bage[sd]?:?\s*\(?(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i) ?? text.match(/\b(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})[\s-]*(?:years?|yrs?)\b/i);
+  if (range) return [Number(range[1]), Math.min(Number(range[2]), ADULT)];
+  const from = text.match(/\bage[sd]?:?\s*(\d{1,2})\s*(?:\+|and (?:over|up|above))/i) ?? text.match(/(?<![£$€\d.])\b(\d{1,2})(?:\+|\s*(?:years|yrs) and (?:over|up|above))/i);
+  if (from) return [Math.min(Number(from[1]), ADULT), ADULT];
+  const under = text.match(/\bunder[- ]?(\d)s?\b/i);
+  return under ? [0, Number(under[1]) - 1] : null;
+}
+
+function readEvent(item) {
+  const title = plain(item.title);
+  const text = plain(item.description);
+  const heading = [title, ...(item.categories ?? []).map((category) => plain(category.name))].join('. ');
+  const venue = Array.isArray(item.venue) ? null : item.venue;
+  return {
+    title: title.replace(/\s*\([^)]*\b(ages?|years?|yrs?)\b[^)]*\)/i, ''),
+    start: item.start_date.slice(0, 16).replace(' ', 'T'),
+    end: item.end_date.slice(0, 16).replace(' ', 'T'),
+    allDay: Boolean(item.all_day),
+    place: plain(venue?.venue),
+    url: /^https?:/.test(item.url) ? item.url : null,
+    ages: readAges(title) ?? readAges(text),
+    children: CHILDREN.test(`${heading}. ${text}`),
+    grownUp: NOT_CHILDREN.test(heading),
+    off: OFF.test(title),
+  };
+}
+
+// The Events Calendar, a common WordPress plugin, publishes a site's events at this address.
+async function fetchVenue(host) {
+  const today = localNow(getWeather()?.timezone).slice(0, 10);
+  const params = new URLSearchParams({ per_page: 50, start_date: today, end_date: `${addDays(today, DAYS_AHEAD)} 23:59:59` });
+  const response = await fetch(`https://${host}/wp-json/tribe/events/v1/events?${params}`);
+  // It answers 404 when nothing is on, but still as itself.
+  const data = await response.json();
+  if (!Array.isArray(data.events) && !(response.status === 404 && /event/.test(data.code))) throw new Error(`No events calendar at ${host}`);
+  return { host, fetchedAt: Date.now(), events: (data.events ?? []).map(readEvent) };
+}
+
+export async function addVenue(address) {
+  const { host } = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`);
+  const other = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
+  const venue = await fetchVenue(host).catch(() => fetchVenue(other));
+  save('venues', [...getVenues().filter((known) => ![host, other].includes(known.host)), venue]);
+}
+
+const parkrunKey = ({ lat, lon }) => `${lat},${lon}`;
+
+// The whole list is downloaded and searched here, so parkrun never learns the location.
+async function fetchParkruns(location) {
+  const response = await fetch(PARKRUN);
+  if (!response.ok) throw new Error(`parkrun list failed (${response.status})`);
+  const { events } = await response.json();
+  return events.features
+    .filter(({ properties }) => properties.seriesid === PARKRUN_JUNIOR && PARKRUN_SITES[properties.countrycode])
+    .map(({ properties, geometry: { coordinates: [lon, lat] } }) => ({
+      place: properties.EventLongName.replace(/ junior parkrun.*/i, ''),
+      url: `https://${PARKRUN_SITES[properties.countrycode]}/${encodeURIComponent(properties.eventname)}/`,
+      km: distanceKm(location.lat, location.lon, lat, lon),
+    }))
+    .filter(({ km }) => km <= PARKRUN_KM);
+}
+
+const attempts = new Map();
+
+async function attempt(key, task) {
+  if (Date.now() - (attempts.get(key) ?? 0) < RETRY_AFTER) return;
+  attempts.set(key, Date.now());
+  await task();
+}
+
+export async function refreshLocal() {
+  const location = getLocation();
+  if (!location) return;
+  const key = parkrunKey(location);
+  const cached = load('parkruns');
+  const tasks = getVenues().filter((venue) => Date.now() - venue.fetchedAt > 12 * HOUR).map(({ host }) => attempt(host, async () => {
+    const venue = await fetchVenue(host);
+    save('venues', getVenues().map((known) => (known.host === host ? venue : known)));
+  }));
+  if (cached?.key !== key || Date.now() - cached.fetchedAt > 7 * 24 * HOUR) {
+    tasks.push(attempt(`parkrun|${key}`, async () => {
+      const items = await fetchParkruns(location);
+      if (parkrunKey(getLocation()) === key) save('parkruns', { key, fetchedAt: Date.now(), items });
+    }));
+  }
+  const failed = (await Promise.allSettled(tasks)).find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
+function parkruns(today) {
+  const cached = load('parkruns');
+  const location = getLocation();
+  if (!cached || !location || cached.key !== parkrunKey(location)) return [];
+  const sunday = addDays(today, (7 - weekday(today)) % 7);
+  return [sunday, addDays(sunday, 7)].flatMap((date) => cached.items.map((item) => (
+    { ...item, title: 'Junior parkrun', start: `${date}T09:30`, end: `${date}T10:15`, ages: [4, 14], children: true, out: true })));
+}
+
+function suitsAges({ ages, children, grownUp }, [youngest, oldest]) {
+  if (youngest < 12 && grownUp) return false;
+  if (ages) return ages[0] <= oldest && ages[1] >= youngest;
+  return youngest < 12 ? children : true;
+}
+
+// The forecast only reaches tomorrow, so anything later is given the benefit of the doubt.
+function goodWeather(event, hours) {
+  const hour = event.out && hours.find(({ time }) => time.slice(0, 13) === event.start.slice(0, 13));
+  return !hour || !(isWet(hour) || hour.wind > 50 || hour.feels < -8);
+}
+
+// What's still to come on the next day that has anything on, today included.
+export function getLocalEvents({ nowIso, hours, ages }) {
+  const today = nowIso.slice(0, 10);
+  const last = addDays(today, DAYS_AHEAD - 1);
+  const seen = new Set();
+  const events = [...getVenues().flatMap((venue) => venue.events), ...parkruns(today)]
+    .filter((event) => !event.off && suitsAges(event, ages) && goodWeather(event, hours))
+    .map((event) => {
+      const started = event.start.slice(0, 10) < today;
+      return { ...event, date: started ? today : event.start.slice(0, 10), time: started || event.allDay ? null : event.start };
+    })
+    .filter(({ date, time, end }) => date <= last && (time ? time > nowIso : end > nowIso && (date > today || nowIso.slice(11) < '15:00')))
+    .filter((event) => {
+      const key = `${event.title}|${event.start}|${event.place}`.toLowerCase();
+      return !seen.has(key) && seen.add(key);
+    });
+  const next = events.map(({ date }) => date).sort()[0];
+  return events.filter(({ date }) => date === next).map((event) => ({ ...event, today: next === today, tomorrow: next === addDays(today, 1) }));
+}
