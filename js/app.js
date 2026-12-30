@@ -74,7 +74,8 @@ function tick() {
 }
 
 renderCoffee();
-$('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()), iconButton('settings', 'Settings', () => settings()));
+$('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()));
+$('settings').append(iconButton('settings', 'Settings', () => settings()));
 await finishSignIn();
 renderSpotify(settings);
 refreshSpotify();
