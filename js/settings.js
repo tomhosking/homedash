@@ -62,7 +62,7 @@ function displaySection(refresh) {
     choice('Theme', 'theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']], refresh),
     choice('Clock', 'clock', [['24', '24-hour'], ['12', '12-hour']], refresh),
     choice('Temperature', 'temperature', [['c', 'Celsius'], ['f', 'Fahrenheit']], refresh),
-    choice('Distance', 'distance', [['km', 'Kilometres'], ['mi', 'Miles']], refresh)));
+    choice('Distance and wind', 'distance', [['km', 'km and km/h'], ['mi', 'Miles and mph']], refresh)));
 }
 
 function agesSection(refresh) {

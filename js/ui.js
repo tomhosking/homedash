@@ -29,6 +29,8 @@ const ICONS = {
   rain: '<path class="cloud" d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path class="drops" d="M8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3"/>',
   snow: '<path class="cloud" d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path class="drops" d="M8 18v.01M12 18v.01M16 18v.01M10 21v.01M14 21v.01" stroke-width="2.200"/>',
   storm: '<path class="cloud" d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path class="sun" d="M12.800 12l-2.600 4.500h3.600L11.200 21"/>',
+  wind: '<path d="M3 9h10.500a3 3 0 1 0-3-3M3 13.500h15a3 3 0 1 1-3 3M3 18h7"/>',
+  drop: '<path class="cloud" d="M12 3c3.700 4.300 6.200 7.700 6.200 10.900a6.200 6.200 0 0 1-12.400 0C5.800 10.700 8.300 7.300 12 3z"/>',
   fog: '<path d="M4 8h13M7 12h13M4 16h13M9 20h8"/>',
   settings: '<path d="M10.4 5.2L10.5 2.5L13.5 2.5L13.6 5.2L15.7 6.0L17.6 4.2L19.8 6.4L18.0 8.3L18.8 10.4L21.5 10.5L21.5 13.5L18.8 13.6L18.0 15.7L19.8 17.6L17.6 19.8L15.7 18.0L13.6 18.8L13.5 21.5L10.5 21.5L10.4 18.8L8.3 18.0L6.4 19.8L4.2 17.6L6.0 15.7L5.2 13.6L2.5 13.5L2.5 10.5L5.2 10.4L6.0 8.3L4.2 6.4L6.4 4.2L8.3 6.0z"/><circle cx="12" cy="12" r="3"/>',
   calendar: '<path d="M4 6h16v14H4zM4 10.5h16M8.500 3v5M15.500 3v5"/>',
@@ -92,6 +94,12 @@ export function formatDistance(km) {
   const shown = value < 10 ? Math.max(value, 0.1).toFixed(1) : Math.round(value);
   return `${shown} ${miles ? 'mi' : 'km'}`;
 }
+
+export function formatWind(kmh) {
+  return prefs().distance === 'mi' ? `${Math.round(kmh / 1.609)} mph` : `${Math.round(kmh)} km/h`;
+}
+
+export const formatRain = (mm) => `${mm < 1 ? Number(mm.toFixed(1)) : Math.round(mm)} mm`;
 
 const wide = matchMedia('(min-width: 700px) and (min-height: 600px)');
 

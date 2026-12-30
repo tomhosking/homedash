@@ -12,6 +12,10 @@ It is a static page with no build step, server or accounts. Settings, recipes, c
 2. Choose **Set location**. Everything else is under the settings button in the top right corner. The moon or sun button switches between light and dark; to follow the iPad again, set **Theme** to **Match device** in settings.
 3. Connect Google Calendar and Spotify (below).
 
+### Weather
+
+The chart covers 06:00 to 22:00 today: temperature as a line, rain as a bar for each hour, and the wind speed under each time. The line below gives tomorrow's high and low, then the total rain and strongest wind between 06:00 and 22:00. Wind is in mph or km/h to match the distance setting.
+
 ### Full screen
 
 The corners button fills the whole screen, hiding Safari's bars. Swipe down, or tap the button again, to leave. Safari adds its own X in the top left corner, so the date moves along to make room. The Home Screen app already has no Safari bars, so there it only hides the iPad's status bar.

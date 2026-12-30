@@ -1,5 +1,5 @@
 import { load, remove, save } from './store.js';
-import { $, button, formatLocal, formatTemp, h, icon } from './ui.js';
+import { $, button, formatLocal, formatRain, formatTemp, formatWind, h, icon } from './ui.js';
 
 const CODES = {
   0: ['Clear', 'sun', 'moon'],
@@ -215,7 +215,7 @@ function dayChart(hours, nowIso, rems) {
 
   const ticks = hours.filter((hour, i) => i % 4 === 2).map((hour) => {
     const { text, icon: name } = describe(hour.code, hour.day);
-    return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('span', {}, formatLocal(hour.time)));
+    return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('p', {}, h('span', {}, formatLocal(hour.time)), h('span.wind', {}, formatWind(hour.wind))));
   });
   return h('div.hourly', {},
     svg('plot', '0 0 240 100', [
@@ -235,10 +235,14 @@ function between(ys, i, part) {
   return rest ** 3 * y1 + 3 * rest ** 2 * part * (y1 + (y2 - y0) / 6) + 3 * rest * part ** 2 * (y2 - (y3 - y1) / 6) + part ** 3 * y2;
 }
 
-// The codes run roughly from fair to foul, so the highest one sums up the day.
+// The codes run roughly from fair to foul, so the highest one sums up the day. The rain and wind are for waking hours too.
 function tomorrowSummary(hours, { max, min }) {
   const { text, icon: name } = describe(Math.max(...hours.map((hour) => hour.code)));
-  return h('p.tomorrow', {}, h('span', {}, 'Tomorrow'), icon(name), h('b', {}, formatTemp(max)), h('span.quiet', {}, formatTemp(min)), h('span.text', {}, text));
+  const rain = hours.reduce((sum, hour) => sum + hour.rain, 0);
+  const wind = Math.max(...hours.map((hour) => hour.wind));
+  return h('p.tomorrow', { title: text }, h('span', {}, 'Tomorrow'), icon(name), h('b', {}, formatTemp(max)), h('span.quiet', {}, formatTemp(min)), h('span.text', {}, text),
+    h('span.measure', { title: 'Rain or snow' }, icon('drop'), formatRain(rain)),
+    h('span.measure', { title: 'Strongest wind' }, icon('wind'), formatWind(wind)));
 }
 
 // When the rain starts today, or when it stops for long enough to be worth going out.

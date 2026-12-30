@@ -133,6 +133,10 @@ p.over { transform: translateX(-50%); text-shadow: 0 0 0.25rem var(--ground); }
 .tomorrow { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; font-size: 1.5rem; line-height: 1.2; white-space: nowrap; }
 .tomorrow > :first-child { margin-right: auto; }
 .tomorrow svg { flex: none; }
+.tomorrow .measure { display: flex; align-items: center; gap: 0.25rem; font-size: 1.25rem; margin-left: 0.4rem; }
+.tomorrow .measure svg { width: 1.4rem; height: 1.4rem; }
+.hourly li p { position: relative; text-align: center; }
+.hourly .wind { display: block; color: var(--ink); }
 .tomorrow .text { overflow: hidden; text-overflow: ellipsis; margin-left: 0.4rem; }
 
 .panel { display: flex; flex-direction: column; }
@@ -240,6 +244,7 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   .next .title { font-size: 2.25rem; }
   .hourly li svg { width: 1.75rem; height: 1.75rem; }
   .hourly li div { gap: 0.2rem; }
+  .tomorrow { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.2rem; }
   .fit { font-size: 1.375rem; }
   .events li { grid-template-columns: 2.7em 3.3em 0.7rem 1fr; column-gap: 0.5rem; font-size: 1.5rem; padding: 0.5rem 0; }
   main:has(#clock small) .events li { grid-template-columns: 2.7em 4.2em 0.7rem 1fr; }
@@ -282,12 +287,16 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   html { font-size: clamp(12px, min(1.4vw, 1.87vh), 48px); }
+  :root { --gap: 1.3rem; }
   main { grid-template: "bar bar" auto "now weather" auto "events forecast" auto "events activities" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3.5rem; }
   #clock { font-size: 13rem; }
   #clock:has(small) { font-size: 12.5rem; }
   .long strong { font-size: 6.5rem; }
   .forecast[hidden] ~ .activities { margin-top: calc(-1 * var(--gap)); }
-  .hourly { --plot: 4.1rem; }
+  .hourly { --plot: 4.2rem; }
+  .forecast { padding-top: 0.6rem; }
+  .tomorrow { margin-top: 0.5rem; }
+  .tomorrow .text { display: none; }
   .events li { font-size: 1.85rem; line-height: 1.2; }
   .what { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .idea .title { font-size: 1.65rem; }
@@ -303,6 +312,8 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   .hourly { --plot: 4rem; }
   .next { padding-bottom: 0.4rem; }
   .strip { padding-top: 0.9rem; }
+  /* Beside the time, without moving it off its hour */
+  .hourly .wind { position: absolute; top: 0; left: calc(100% + 0.5rem); }
   .tomorrow > :first-child { margin-right: 0.5rem; }
   .current { gap: 0.6rem; }
   .current > svg { width: 5rem; height: 5rem; }
