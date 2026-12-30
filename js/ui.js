@@ -1,0 +1,101 @@
+import { prefs } from './store.js';
+
+export const $ = (id) => document.getElementById(id);
+
+// h('p.note', { onclick }, 'text', node): children are always added as text or nodes, never as HTML.
+export function h(selector, attrs = {}, ...children) {
+  const [tag, ...classes] = selector.split('.');
+  const el = document.createElement(tag);
+  if (classes.length) el.className = classes.join(' ');
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key in el && key !== 'list') el[key] = value;
+    else el.setAttribute(key, value);
+  }
+  el.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  return el;
+}
+
+export function button(label, onclick, attrs = {}) {
+  return h('button', { type: 'button', onclick, ...attrs }, label);
+}
+
+const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
+  partSun: '<path d="M9 3v1.6M3.4 5.4l1.1 1.1M1.6 11h1.6M14.6 5.4l-1.1 1.1M5.6 12.2A3.6 3.6 0 1 1 12 9"/><path d="M8.5 20h8.7a3.6 3.6 0 0 0 .5-7.2 5.2 5.2 0 0 0-10-.2A3.8 3.8 0 0 0 8.500 20z"/>',
+  partMoon: '<path d="M4.300 12.600A5 5 0 0 1 8 4a4.700 4.700 0 0 0 4.300 4.300"/><path d="M8.500 20h8.700a3.600 3.600 0 0 0 .5-7.200 5.200 5.200 0 0 0-10-.2A3.800 3.800 0 0 0 8.500 20z"/>',
+  cloud: '<path d="M7 18.500h10a4 4 0 0 0 .6-7.950 5.800 5.800 0 0 0-11.200-.3A4.200 4.200 0 0 0 7 18.500z"/>',
+  rain: '<path d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path d="M8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3"/>',
+  snow: '<path d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path d="M8 18v.01M12 18v.01M16 18v.01M10 21v.01M14 21v.01" stroke-width="2.200"/>',
+  storm: '<path d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path d="M12.800 12l-2.600 4.500h3.600L11.200 21"/>',
+  fog: '<path d="M4 8h13M7 12h13M4 16h13M9 20h8"/>',
+  settings: '<path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
+  shuffle: '<path d="M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4v5.500H9M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 20v-5.500H15"/>',
+  previous: '<path d="M6 5v14M19 5.5v13L9 12z"/>',
+  next: '<path d="M18 5v14M5 5.5v13L15 12z"/>',
+  play: '<path d="M7 4.5v15L19.500 12z"/>',
+  pause: '<path d="M8.500 5v14M15.500 5v14" stroke-width="2.500"/>',
+  plus: '<path d="M12 4.500v15M4.500 12h15"/>',
+  close: '<path d="M5.500 5.500l13 13M18.500 5.500l-13 13"/>',
+};
+
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = ICONS[name];
+  return svg;
+}
+
+export function iconButton(name, label, onclick) {
+  return button(icon(name), onclick, { className: 'icon', title: label, ariaLabel: label });
+}
+
+export function openDialog(title, ...content) {
+  const dialog = $('dialog');
+  dialog.replaceChildren(
+    h('header', {}, h('h2', { id: 'dialog-title' }, title), iconButton('close', 'Close', () => dialog.close())),
+    ...content,
+  );
+  if (!dialog.open) dialog.showModal();
+  dialog.focus();
+  dialog.scrollTop = 0;
+}
+
+export const closeDialog = () => $('dialog').close();
+
+export function formatTime(hours, minutes) {
+  if (prefs().clock === '24') return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  const suffix = hours < 12 ? 'am' : 'pm';
+  return `${hours % 12 || 12}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''} ${suffix}`;
+}
+
+export const formatDate = (date) => formatTime(date.getHours(), date.getMinutes());
+
+// Open-Meteo times are already local to the place: "2026-12-30T15:46"
+export const formatLocal = (iso) => formatTime(Number(iso.slice(11, 13)), Number(iso.slice(14, 16)));
+
+export function formatTemp(celsius) {
+  const value = Math.round(prefs().temperature === 'f' ? celsius * 1.8 + 32 : celsius);
+  return `${String(value).replace('-', '−')}°`;
+}
+
+export function formatDistance(km) {
+  const miles = prefs().distance === 'mi';
+  const value = miles ? km / 1.609 : km;
+  const shown = value < 10 ? Math.max(value, 0.1).toFixed(1) : Math.round(value);
+  return `${shown} ${miles ? 'mi' : 'km'}`;
+}
+
+const wide = matchMedia('(min-width: 700px) and (min-height: 600px)');
+
+// Matches the full-screen layout in style.css. Nothing scrolls there, so drop whole rows from the end until the list fits.
+export function fit(container) {
+  const rows = [...container.querySelectorAll('[data-row]')];
+  rows.forEach((row) => { row.hidden = false; });
+  if (!wide.matches) return;
+  while (rows.length > 1 && container.scrollHeight > container.clientHeight + 1) rows.pop().hidden = true;
+  const last = rows.at(-1);
+  if (last?.dataset.row === 'heading') last.hidden = true;
+}

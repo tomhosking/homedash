@@ -1,0 +1,132 @@
+import { createService } from './oauth.js';
+import { load, remove, save } from './store.js';
+import { $, button, fit, formatDate, h } from './ui.js';
+
+const API = 'https://www.googleapis.com/calendar/v3';
+const DAYS_AHEAD = 7;
+
+// Its state also holds calendars: [{ id, name, colour, on }]
+export const google = createService({
+  name: 'google',
+  label: 'Google',
+  authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+  tokenUrl: 'https://oauth2.googleapis.com/token',
+  scope: 'https://www.googleapis.com/auth/calendar.readonly',
+  authorizeParams: { access_type: 'offline', prompt: 'consent' },
+});
+
+export const getCalendars = () => google.state().calendars ?? [];
+
+export function toggleCalendar(id, on) {
+  google.update({ calendars: getCalendars().map((calendar) => (calendar.id === id ? { ...calendar, on } : calendar)) });
+}
+
+export function disconnectGoogle() {
+  const { refreshToken } = google.state();
+  fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token: refreshToken }) }).catch(() => {});
+  google.disconnect();
+  remove('events');
+}
+
+const api = (path, params) => google.request(`${API}${path}?${new URLSearchParams(params)}`);
+
+async function fetchCalendars() {
+  const { items = [] } = await api('/users/me/calendarList', { minAccessRole: 'reader', maxResults: 250 });
+  const known = new Map(getCalendars().map((calendar) => [calendar.id, calendar.on]));
+  const calendars = items.map((item) => ({
+    id: item.id,
+    name: item.summaryOverride ?? item.summary,
+    colour: item.backgroundColor,
+    on: known.get(item.id) ?? Boolean(item.selected),
+  }));
+  google.update({ calendars });
+  return calendars;
+}
+
+async function fetchEvents(calendar) {
+  const until = new Date();
+  until.setHours(0, 0, 0, 0);
+  until.setDate(until.getDate() + DAYS_AHEAD);
+  const { items = [] } = await api(`/calendars/${encodeURIComponent(calendar.id)}/events`, {
+    singleEvents: true,
+    orderBy: 'startTime',
+    timeMin: new Date().toISOString(),
+    timeMax: until.toISOString(),
+    maxResults: 50,
+  });
+  return items
+    .filter((item) => item.status !== 'cancelled' && item.eventType !== 'workingLocation')
+    .filter((item) => !item.attendees?.some((person) => person.self && person.responseStatus === 'declined'))
+    .map((item) => ({
+      key: `${item.iCalUID}|${item.start.dateTime ?? item.start.date}`,
+      title: item.summary ?? 'Busy',
+      place: item.location?.split(/[\n,]/)[0].trim().replace(/^https?:.*/, '') ?? '',
+      allDay: Boolean(item.start.date),
+      // An all-day date has no time zone. Adding a time makes it parse as local midnight.
+      start: new Date(item.start.dateTime ?? `${item.start.date}T00:00`).getTime(),
+      end: new Date(item.end.dateTime ?? `${item.end.date}T00:00`).getTime(),
+      colour: calendar.colour,
+    }));
+}
+
+export async function refreshEvents() {
+  if (!google.isConnected() || google.state().problem) return;
+  try {
+    const calendars = (await fetchCalendars()).filter((calendar) => calendar.on);
+    const results = await Promise.allSettled(calendars.map(fetchEvents));
+    const failed = results.filter((result) => result.status === 'rejected').map((result) => result.reason);
+    if (failed.length && failed.length === results.length) throw failed[0];
+    const events = new Map();
+    results.forEach((result) => result.value?.forEach((event) => events.has(event.key) || events.set(event.key, event)));
+    if (!google.isConnected()) return;
+    save('events', [...events.values()].sort((a, b) => a.start - b.start || b.allDay - a.allDay));
+  } catch (error) {
+    if (!google.isConnected()) return;
+    if (error.reason === 'accessNotConfigured') google.update({ problem: 'Turn on the Google Calendar API in your Google Cloud project, then sign in again.' });
+    else if (!google.explain(error)) throw error;
+  }
+}
+
+function dayLabel(date) {
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
+  return date.toLocaleDateString(navigator.language, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function eventRow(event) {
+  const ongoing = !event.allDay && event.start <= Date.now();
+  const when = event.allDay ? 'All day' : ongoing ? 'Now' : formatDate(new Date(event.start));
+  const dot = h('i');
+  if (event.colour) dot.style.background = event.colour;
+  return h(`li${ongoing ? '.ongoing' : ''}`, { 'data-row': 'event' },
+    h('span.when', {}, when), dot,
+    h('span.what', {}, event.title, ongoing ? h('small', {}, `until ${formatDate(new Date(event.end))}`) : event.place && h('small', {}, event.place)));
+}
+
+export function renderEvents(openSettings) {
+  const root = $('events');
+  const { problem } = google.state();
+  const connect = () => (google.isConnected() ? google.signIn() : openSettings('settings-google'));
+  $('events-actions').replaceChildren(...(google.isConnected() && problem ? [button('Sign in again', connect)] : []));
+
+  if (!google.isConnected()) {
+    root.replaceChildren(h('p.empty', {}, problem ?? 'Your Google Calendar events for the next week will show here.'), button('Connect Google Calendar', connect));
+    return;
+  }
+
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const days = new Map();
+  for (const event of load('events', []).filter((item) => item.end > Date.now())) {
+    const day = new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
+    days.set(day, [...(days.get(day) ?? []), event]);
+  }
+  const groups = [...days].sort(([a], [b]) => a - b).map(([day, events]) => [
+    h('h3', { 'data-row': 'heading' }, dayLabel(new Date(day))),
+    h('ul', {}, events.map(eventRow)),
+  ]);
+  const empty = load('events') ? 'Nothing in the next week.' : 'Loading your events…';
+  root.replaceChildren(...[problem && h('p.problem', {}, problem), ...(groups.length ? groups.flat() : [!problem && h('p.empty', {}, empty)])].filter(Boolean));
+  fit(root);
+}

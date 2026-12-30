@@ -1,0 +1,63 @@
+# homedash
+
+A minimal home dashboard, made for an iPad: the time, local weather, upcoming events, things to do today, a coffee recipe board and what's playing on Spotify.
+
+Open it at <https://tomhosking.github.io/homedash/>.
+
+It is a static page with no build step, server or accounts. Settings, recipes, cached events and sign-ins are kept in the browser's local storage, so each device is set up separately.
+
+## Set up on an iPad
+
+1. Open the page in Safari, then choose **Share** > **Add to Home Screen**. Open homedash from that icon before setting anything up, because the Home Screen app keeps its own data. Safari can also delete a site's data after a week without a tap, which doesn't happen to Home Screen apps.
+2. Choose **Set location**.
+3. Connect Google Calendar and Spotify (below).
+
+### Keeping the screen on
+
+**Keep the screen awake** in settings is on to begin with. Safari needs one tap each time the page loads before it allows this, and homedash shows a reminder until then. It needs iPadOS 18.4 or later in the Home Screen app, or 16.4 or later in Safari.
+
+On an older iPad, or one that is always on the wall, use the iPad's own setting instead: **Settings** > **Display & Brightness** > **Auto-Lock** > **Never**.
+
+## Connect Google Calendar
+
+Google only shares calendars with registered apps, so you need a free client ID and secret. You do this once, and can use the same pair on every device.
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/projectcreate).
+2. Turn on the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) for it.
+3. Fill in the [consent screen](https://console.cloud.google.com/auth/overview), with **External** as the audience. Under **Audience**, choose **Publish app**, or Google will sign you out every 7 days. You don't need to submit it for verification.
+4. Under [Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application** and add `https://tomhosking.github.io/homedash/` as an **Authorised redirect URI**.
+5. Copy the client ID and secret into homedash's settings and choose **Sign in with Google**. Google warns that the app is unverified, because it is your own. Choose **Advanced**, then continue.
+
+homedash asks for read-only access and stays signed in until you disconnect it. The sign-in and client secret are stored unencrypted in the browser, so only connect a device you trust. Never commit the secret. If a device is lost, remove homedash from your [Google account's connections](https://myaccount.google.com/connections).
+
+## Connect Spotify
+
+You need a Spotify Premium account.
+
+1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create an app. Choose **Web API**, and add `https://tomhosking.github.io/homedash/` as a redirect URI.
+2. Copy its client ID into homedash's settings and choose **Sign in with Spotify**. The client secret isn't needed.
+
+The widget shows and controls whatever your account is playing on any device. It doesn't play music itself. Spotify asks you to sign in again every 6 months.
+
+## Use your own font
+
+The built-in font is Futura on Apple devices, and [Jost](https://github.com/indestructible-type/Jost) (bundled, [open license](fonts/OFL.txt)) elsewhere. To use another, such as Tofino, save its Regular, Medium and Semibold files to the Files app and choose them under **Font** in settings. Safari ignores fonts installed on the device, but Chrome and Firefox use Tofino if they find it. They are kept in the browser and never uploaded, so please don't commit licensed font files here.
+
+## How activities are chosen
+
+Ideas come from the list in [`js/activities.js`](js/activities.js). Each one can depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a hill, museum or climbing wall. The picks stay the same all day unless the weather changes or you shuffle them.
+
+## What leaves the browser
+
+homedash has no server of its own, so nothing is sent to one. The browser talks to these services directly:
+
+- Your location, rounded to about 1 km, goes to [Open-Meteo](https://open-meteo.com/) for the forecast and to [Overpass](https://overpass-api.de/) for nearby places from [OpenStreetMap](https://www.openstreetmap.org/copyright). **Use my location** also sends it to [BigDataCloud](https://www.bigdatacloud.com/) to look up the town's name.
+- Calendar and playback requests go directly to Google and Spotify.
+
+## Run it locally
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. To sign in to Google there, add `http://localhost:8000/` as a redirect URI too. Spotify doesn't accept `localhost`, so for that use `http://127.0.0.1:8000/` for both.

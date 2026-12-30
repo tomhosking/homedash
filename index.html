@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; img-src 'self' https://i.scdn.co; base-uri 'none'; form-action 'none'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://www.googleapis.com https://oauth2.googleapis.com https://accounts.spotify.com https://api.spotify.com https://overpass-api.de https://overpass.private.coffee">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="color-scheme" content="light dark">
+  <title>homedash</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="homedash">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1521">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main>
+    <section class="now" aria-label="Time and date">
+      <time id="clock"></time>
+      <p id="date"></p>
+    </section>
+
+    <section class="weather" id="weather" aria-label="Weather"></section>
+
+    <section class="panel events" aria-labelledby="events-title">
+      <header><h2 id="events-title">Coming up</h2><div id="events-actions"></div></header>
+      <div class="fit" id="events"></div>
+    </section>
+
+    <section class="panel activities" aria-labelledby="activities-title">
+      <header><h2 id="activities-title">Things to do today</h2><div id="activities-actions"></div></header>
+      <div class="fit" id="activities"></div>
+    </section>
+
+    <div class="bottom">
+      <section class="panel coffee" aria-labelledby="coffee-title">
+        <header><h2 id="coffee-title">Coffee</h2><p class="quiet" id="awake-hint" hidden>Tap anywhere to keep the screen on</p><div id="coffee-actions"></div></header>
+        <ul id="coffee"></ul>
+      </section>
+
+      <section class="panel spotify" aria-labelledby="spotify-title">
+        <header><h2 id="spotify-title">Spotify</h2><div id="spotify-actions"></div></header>
+        <div id="spotify"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="dialog" tabindex="-1" aria-labelledby="dialog-title"></dialog>
+  <noscript>homedash needs JavaScript.</noscript>
+</body>
+</html>
