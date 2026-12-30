@@ -178,6 +178,8 @@ dialog footer { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
 .results button { width: 100%; text-align: left; border-width: 1px 0 0; border-color: var(--rule); padding: 0.6rem 0; }
 .checks label { display: flex; min-height: 44px; align-items: center; gap: 0.6rem; padding: 0.3rem 0; font-size: 1rem; }
 .checks input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--blue); }
+.checks i { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--quiet); }
+.checks span { min-width: 0; overflow-wrap: anywhere; }
 .credits { font-size: 0.875rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--tint); padding: 0.3rem 0.5rem; overflow-wrap: anywhere; user-select: all; }
 

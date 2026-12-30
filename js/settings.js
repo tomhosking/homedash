@@ -1,5 +1,5 @@
 import { canStayAwake } from './awake.js';
-import { disconnectGoogle, getCalendars, google, toggleCalendar } from './calendar.js';
+import { disconnectGoogle, fetchCalendars, getCalendars, google, toggleCalendar } from './calendar.js';
 import { chooseFont, getFontNames, resetFont } from './font.js';
 import { redirectUri } from './oauth.js';
 import { spotify } from './spotify.js';
@@ -126,6 +126,35 @@ function connectForm(service, { label, needs, guide, pattern, patternHint }) {
   ];
 }
 
+function calendarRow(calendar, refresh) {
+  const dot = h('i');
+  if (calendar.colour) dot.style.background = calendar.colour;
+  return h('li', {}, h('label', {},
+    h('input', { type: 'checkbox', checked: calendar.on, onchange: (event) => { toggleCalendar(calendar.id, event.target.checked); refresh(); } }),
+    dot, h('span', {}, calendar.name)));
+}
+
+function calendarList(refresh) {
+  const list = h('ul.checks');
+  const status = h('p.quiet', { role: 'status' });
+  const names = () => JSON.stringify(getCalendars().map(({ id, name, colour }) => [id, name, colour]));
+  const fill = () => list.replaceChildren(...getCalendars().map((calendar) => calendarRow(calendar, refresh)));
+  const before = names();
+  fill();
+  if (!getCalendars().length) status.textContent = 'Loading your calendars…';
+  fetchCalendars().then(() => {
+    status.textContent = '';
+    if (names() !== before) fill();
+  }).catch(() => {
+    status.textContent = 'Your calendars couldn’t be updated. Check your connection, or sign in again.';
+  });
+  return h('div', {}, list, status);
+}
+
+export function openCalendars(refresh) {
+  openDialog('Calendars', h('section', {}, h('p.quiet', {}, 'Choose which calendars to show under Coming up.'), calendarList(refresh)));
+}
+
 function calendarSection(refresh) {
   const heading = h('h3', {}, 'Google Calendar');
   if (!google.isConnected()) {
@@ -134,9 +163,7 @@ function calendarSection(refresh) {
     }));
   }
   return h('section', { id: 'settings-google' }, heading,
-    h('ul.checks', {}, getCalendars().map((calendar) => h('li', {}, h('label', {},
-      h('input', { type: 'checkbox', checked: calendar.on, onchange: (event) => { toggleCalendar(calendar.id, event.target.checked); refresh(); } }),
-      calendar.name)))),
+    calendarList(refresh),
     button('Disconnect', () => { disconnectGoogle(); refresh(); openSettings(refresh, 'settings-google'); }));
 }
 

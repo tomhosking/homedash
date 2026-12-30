@@ -1,6 +1,6 @@
 import { createService } from './oauth.js';
 import { load, remove, save } from './store.js';
-import { $, button, fit, formatDate, h } from './ui.js';
+import { $, button, fit, formatDate, h, iconButton } from './ui.js';
 
 const API = 'https://www.googleapis.com/calendar/v3';
 const DAYS_AHEAD = 7;
@@ -30,7 +30,7 @@ export function disconnectGoogle() {
 
 const api = (path, params) => google.request(`${API}${path}?${new URLSearchParams(params)}`);
 
-async function fetchCalendars() {
+export async function fetchCalendars() {
   const { items = [] } = await api('/users/me/calendarList', { minAccessRole: 'reader', maxResults: 250 });
   const known = new Map(getCalendars().map((calendar) => [calendar.id, calendar.on]));
   const calendars = items.map((item) => ({
@@ -58,6 +58,7 @@ async function fetchEvents(calendar) {
     .filter((item) => item.status !== 'cancelled' && item.eventType !== 'workingLocation')
     .filter((item) => !item.attendees?.some((person) => person.self && person.responseStatus === 'declined'))
     .map((item) => ({
+      calendar: calendar.id,
       key: `${item.iCalUID}|${item.start.dateTime ?? item.start.date}`,
       title: item.summary ?? 'Busy',
       place: item.location?.split(/[\n,]/)[0].trim().replace(/^https?:.*/, '') ?? '',
@@ -69,22 +70,34 @@ async function fetchEvents(calendar) {
     }));
 }
 
+let latest = 0;
+
 export async function refreshEvents() {
   if (!google.isConnected() || google.state().problem) return;
+  const run = ++latest;
   try {
     const calendars = (await fetchCalendars()).filter((calendar) => calendar.on);
     const results = await Promise.allSettled(calendars.map(fetchEvents));
     const failed = results.filter((result) => result.status === 'rejected').map((result) => result.reason);
     if (failed.length && failed.length === results.length) throw failed[0];
-    const events = new Map();
-    results.forEach((result) => result.value?.forEach((event) => events.has(event.key) || events.set(event.key, event)));
-    if (!google.isConnected()) return;
-    save('events', [...events.values()].sort((a, b) => a.start - b.start || b.allDay - a.allDay));
+    // A newer run knows about calendars turned on since this one started.
+    if (!google.isConnected() || run !== latest) return;
+    save('events', results.flatMap((result) => result.value ?? []).sort((a, b) => a.start - b.start || b.allDay - a.allDay));
   } catch (error) {
     if (!google.isConnected()) return;
     if (error.reason === 'accessNotConfigured') google.update({ problem: 'Turn on the Google Calendar API in your Google Cloud project, then sign in again.' });
     else if (!google.explain(error)) throw error;
   }
+}
+
+// Checked again here so turning a calendar off takes effect at once. An event in several calendars shows once.
+function shownEvents() {
+  const on = new Set(getCalendars().filter((calendar) => calendar.on).map((calendar) => calendar.id));
+  const events = new Map();
+  for (const event of load('events', [])) {
+    if (event.end > Date.now() && on.has(event.calendar) && !events.has(event.key)) events.set(event.key, event);
+  }
+  return [...events.values()];
 }
 
 function dayLabel(date) {
@@ -105,20 +118,27 @@ function eventRow(event) {
     h('span.what', {}, event.title, ongoing ? h('small', {}, `until ${formatDate(new Date(event.end))}`) : event.place && h('small', {}, event.place)));
 }
 
-export function renderEvents(openSettings) {
+export function renderEvents(openSettings, openCalendars) {
   const root = $('events');
   const { problem } = google.state();
   const connect = () => (google.isConnected() ? google.signIn() : openSettings('settings-google'));
-  $('events-actions').replaceChildren(...(google.isConnected() && problem ? [button('Sign in again', connect)] : []));
+  $('events-actions').replaceChildren(...(google.isConnected()
+    ? [problem && button('Sign in again', connect), iconButton('calendar', 'Choose calendars', openCalendars)].filter(Boolean)
+    : []));
 
   if (!google.isConnected()) {
     root.replaceChildren(h('p.empty', {}, problem ?? 'Your Google Calendar events for the next week will show here.'), button('Connect Google Calendar', connect));
     return;
   }
 
+  if (!problem && getCalendars().length && !getCalendars().some((calendar) => calendar.on)) {
+    root.replaceChildren(h('p.empty', {}, 'No calendars chosen.'), button('Choose calendars', openCalendars));
+    return;
+  }
+
   const midnight = new Date().setHours(0, 0, 0, 0);
   const days = new Map();
-  for (const event of load('events', []).filter((item) => item.end > Date.now())) {
+  for (const event of shownEvents()) {
     const day = new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
     days.set(day, [...(days.get(day) ?? []), event]);
   }

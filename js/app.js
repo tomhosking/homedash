@@ -5,7 +5,7 @@ import { editRecipe, renderCoffee } from './coffee.js';
 import { applyFont } from './font.js';
 import { finishSignIn } from './oauth.js';
 import { refreshPlaces } from './places.js';
-import { openSettings } from './settings.js';
+import { openCalendars, openSettings } from './settings.js';
 import { refreshSpotify, renderSpotify } from './spotify.js';
 import { prefs } from './store.js';
 import { $, h, iconButton } from './ui.js';
@@ -15,6 +15,7 @@ const WEATHER_EVERY = 15 * 60e3;
 const EVENTS_EVERY = 5 * 60e3;
 
 const settings = (section) => openSettings(refreshAll, section);
+const calendars = () => openCalendars(refreshAll);
 
 function renderClock() {
   const now = new Date();
@@ -31,7 +32,7 @@ function render() {
   document.documentElement.dataset.theme = prefs().theme;
   renderClock();
   renderWeather(settings);
-  renderEvents(settings);
+  renderEvents(settings, calendars);
   renderActivities();
 }
 
@@ -50,7 +51,7 @@ async function updateEvents() {
   if (Date.now() - eventsAt < EVENTS_EVERY) return;
   eventsAt = Date.now();
   await refreshEvents().catch(report);
-  renderEvents(settings);
+  renderEvents(settings, calendars);
 }
 
 function update() {

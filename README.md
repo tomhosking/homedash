@@ -28,6 +28,8 @@ Google only shares calendars with registered apps, so you need a free client ID 
 4. Under [Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application** and add `https://tomhosking.github.io/homedash/` as an **Authorised redirect URI**.
 5. Copy the client ID and secret into homedash's settings and choose **Sign in with Google**. Google warns that the app is unverified, because it is your own. Choose **Advanced**, then continue.
 
+It starts with the calendars that are ticked in Google Calendar. To change them, tap the calendar button beside **Coming up**. The choice only affects this device.
+
 homedash asks for read-only access and stays signed in until you disconnect it. The sign-in and client secret are stored unencrypted in the browser, so only connect a device you trust. Never commit the secret. If a device is lost, remove homedash from your [Google account's connections](https://myaccount.google.com/connections).
 
 ## Connect Spotify

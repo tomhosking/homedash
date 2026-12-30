@@ -31,6 +31,7 @@ const ICONS = {
   storm: '<path d="M7 14.500h10a3.800 3.800 0 0 0 .6-7.550 5.800 5.800 0 0 0-11.200-.3A4 4 0 0 0 7 14.500z"/><path d="M12.800 12l-2.600 4.500h3.600L11.200 21"/>',
   fog: '<path d="M4 8h13M7 12h13M4 16h13M9 20h8"/>',
   settings: '<path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
+  calendar: '<path d="M4 6h16v14H4zM4 10.5h16M8.500 3v5M15.500 3v5"/>',
   shuffle: '<path d="M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4v5.500H9M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 20v-5.500H15"/>',
   previous: '<path d="M6 5v14M19 5.5v13L9 12z"/>',
   next: '<path d="M18 5v14M5 5.5v13L15 12z"/>',
