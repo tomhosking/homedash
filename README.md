@@ -9,7 +9,7 @@ It is a static page with no build step, server or accounts. Settings, recipes, c
 ## Set up on an iPad
 
 1. Open the page in Safari, then choose **Share** > **Add to Home Screen**. Open homedash from that icon before setting anything up, because the Home Screen app keeps its own data. Safari can also delete a site's data after a week without a tap, which doesn't happen to Home Screen apps.
-2. Choose **Set location**. Everything else is under the settings button in the top right corner.
+2. Choose **Set location**. Everything else is under the settings button in the top right corner. The button beside it switches between light and dark; to follow the iPad again, set **Theme** to **Match device** in settings.
 3. Connect Google Calendar and Spotify (below).
 
 ### Keeping the screen on

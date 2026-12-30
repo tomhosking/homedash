@@ -7,8 +7,8 @@ import { finishSignIn } from './oauth.js';
 import { refreshPlaces } from './places.js';
 import { openCalendars, openSettings } from './settings.js';
 import { refreshSpotify, renderSpotify } from './spotify.js';
-import { prefs } from './store.js';
-import { $, h, iconButton } from './ui.js';
+import { prefs, setPref } from './store.js';
+import { $, h, icon, iconButton } from './ui.js';
 import { getWeather, refreshWeather, renderWeather } from './weather.js';
 
 const WEATHER_EVERY = 15 * 60e3;
@@ -28,8 +28,26 @@ function renderClock() {
   $('date').textContent = now.toLocaleDateString(navigator.language, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function render() {
+const deviceDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (prefs().theme === 'auto' ? deviceDark.matches : prefs().theme === 'dark');
+
+const themeButton = iconButton('moon', '', () => {
+  setPref('theme', isDark() ? 'light' : 'dark');
+  renderTheme();
+});
+
+function renderTheme() {
+  const dark = isDark();
+  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
   document.documentElement.dataset.theme = prefs().theme;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = dark ? '#0d1521' : '#f7f9fc'; });
+  if (themeButton.title === label) return;
+  themeButton.replaceChildren(icon(dark ? 'sun' : 'moon'));
+  Object.assign(themeButton, { title: label, ariaLabel: label });
+}
+
+function render() {
+  renderTheme();
   renderClock();
   renderWeather(settings);
   renderEvents(settings, calendars);
@@ -75,7 +93,7 @@ function tick() {
 
 renderCoffee();
 $('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()));
-$('settings').append(iconButton('settings', 'Settings', () => settings()));
+$('settings').append(themeButton, iconButton('settings', 'Settings', () => settings()));
 await finishSignIn();
 renderSpotify(settings);
 refreshSpotify();
@@ -91,3 +109,4 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('click', updateAwake);
 window.addEventListener('online', refreshAll);
 window.addEventListener('resize', render);
+deviceDark.addEventListener('change', renderTheme);
