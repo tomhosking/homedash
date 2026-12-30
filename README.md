@@ -53,11 +53,11 @@ The built-in font is Futura on Apple devices, and [Jost](https://github.com/inde
 
 ## How activities are chosen
 
-Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has an age range, and has to suit everyone between the youngest and oldest set under **Things to do** in settings (4 to 6 to begin with). It can also depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a playground, museum or soft play centre. Up to two of the three can be local events (below). Opening times and age limits aren't checked, so look before you set off. The picks stay the same all day unless the weather changes or you shuffle them.
+Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has an age range, and has to suit everyone between the youngest and oldest set under **Things to do** in settings (4 to 6 to begin with). It can also depend on the month (flipped in the southern hemisphere), the rest of today's forecast, daylight and the time of day. Many are matched to a real place nearby, such as a playground, museum or soft play centre. Local events (below) are mixed in. Opening times and age limits aren't checked, so look before you set off. One shows at a time and changes every 2 minutes. The button beside **Things to do** skips to the next.
 
 ### Local events
 
-Events later today come first. If there are none, one from the next day with something on takes a single place, so there is time to plan. An event only has to suit someone in the age range, and shows its ages when it doesn't suit everyone.
+Ideas come in rounds of six. Up to two of them are events later today. If there are none, one is an event from the next day with something on, so there is time to plan. An event only has to suit someone in the age range, and shows its ages when it doesn't suit everyone.
 
 - **Junior parkruns** within 10 km show automatically in the UK and Ireland, for ages 4 to 14, unless rain or a gale is forecast. They are free, but register first, and check the linked page in case a week is cancelled.
 - **Venues** are added in settings, under **Local events**. This works for websites that use [The Events Calendar](https://theeventscalendar.com/), a common WordPress plugin. To test one, open `https://<website>/wp-json/tribe/events/v1/events`: if you see a page of data rather than an error, it should work. Ages are read from each event's description. For children under 12, events that mention neither ages nor children are left out.

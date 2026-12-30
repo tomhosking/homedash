@@ -1,10 +1,11 @@
-import { load, prefs, save } from './store.js';
+import { prefs } from './store.js';
 import { getLocalEvents } from './local.js';
 import { getPlaces } from './places.js';
-import { $, fit, formatDistance, formatLocal, h, iconButton } from './ui.js';
+import { $, formatDistance, formatLocal, h, iconButton } from './ui.js';
 import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
-const SHOWN = 3;
+const MINUTES_EACH = 2;
+const ROUND = 6;
 const EVENTS_TODAY = 2;
 const EVENTS_LATER = 1;
 
@@ -215,11 +216,12 @@ export function suggest({ sky, places, lat, seed, ages, count }) {
   });
   const outdoor = distinct.filter((idea) => idea.out);
   const indoor = distinct.filter((idea) => !idea.out);
-  const wanted = Math.min(outdoor.length, Math.max(1, count - 1, count - indoor.length));
-  return [...outdoor.slice(0, wanted), ...indoor.slice(0, count - wanted)];
+  const wanted = Math.min(outdoor.length, Math.max(Math.ceil((count * 2) / 3), count - indoor.length));
+  const chosen = new Set([...outdoor.slice(0, wanted), ...indoor.slice(0, count - wanted)]);
+  return distinct.filter((idea) => chosen.has(idea));
 }
 
-// Different events each time the ideas are shuffled, with one of each kind before any repeats.
+// Several events can share a title, such as a session run in two places, so take one of each.
 function pickEvents(events, seed) {
   const titles = new Set();
   return weighted(seed, events.map((event) => ({ ...event, name: event.title, text: event.place })), (event) => 1 / (1 + (event.km ?? 0) / 3))
@@ -228,53 +230,72 @@ function pickEvents(events, seed) {
     .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 }
 
-function eventRow(event, [youngest, oldest]) {
+function eventView(event, [youngest, oldest]) {
   const day = event.today ? 'Today' : event.tomorrow ? 'Tomorrow' : new Date(`${event.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
   const place = event.place || (event.url && new URL(event.url).host.replace(/^www\./, ''));
   const [from, to] = event.ages ?? [0, ADULT];
   const ages = (from > youngest || to < oldest) && `ages ${to === ADULT ? `${from}+` : `${from}–${to}`}`;
   const rest = [event.km !== undefined && formatDistance(event.km), ages].filter(Boolean);
-  return h('li', { 'data-row': 'event', 'data-keep': '' }, event.title, ' ', h('small', {},
+  return view(event.title,
     h('b.when', {}, event.time ? `${day} ${formatLocal(event.time)}` : day), place && ', ',
     place && (event.url ? h('a', { href: event.url, target: '_blank', rel: 'noopener' }, place) : place),
-    rest.map((text) => `, ${text}`)));
+    ...rest.map((text) => `, ${text}`));
 }
 
 // What to do comes first, then where or how.
-function row(idea, city) {
+function ideaView(idea, city) {
   const map = () => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`;
-  const [title, detail] = idea.kind
-    ? [idea.text, h('small', {}, h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`)]
-    : [idea.name, h('small.tip', {}, idea.text)];
-  return h('li', { 'data-row': 'idea' }, title, ' ', detail);
+  return idea.kind
+    ? view(idea.text, h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`)
+    : view(idea.name, idea.text);
 }
 
-export function renderActivities() {
+const view = (title, ...detail) => h('div.idea', {}, h('p.title', {}, title), h('p.quiet', {}, ...detail));
+
+const minute = () => Math.floor(Date.now() / 60e3);
+const keyOf = (item) => `${item.name ?? item.title}|${item.place ?? item.text}`;
+
+// One suggestion shows at a time. Each round goes through a fresh set of ideas, while events come round again.
+let round = 0;
+let index = 0;
+let current = null;
+let changedAt = 0;
+
+function getRound({ sky, weather, location, ages }) {
+  const seed = `${sky.nowIso.slice(0, 10)}|${round}`;
+  const events = pickEvents(getLocalEvents({ nowIso: sky.nowIso, hours: weather.hours, ages }), seed);
+  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages, count: ROUND - events.length });
+  return events[0]?.today ? [...events, ...ideas] : [...ideas, ...events];
+}
+
+export function renderActivities({ skip = false } = {}) {
   const root = $('activities');
   const location = getLocation();
   const weather = getWeather();
-  const nowIso = weather && localNow(weather.timezone);
-  const sky = weather && readSky(weather, nowIso);
-  $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show different ideas', shuffle)] : []));
+  const sky = weather && readSky(weather, localNow(weather.timezone));
+  $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show another idea', () => renderActivities({ skip: true }))] : []));
   if (!location || !sky) {
     root.replaceChildren(h('p.empty', {}, location ? 'Waiting for today’s forecast…' : 'Ideas for today, picked for the season, the weather and what’s nearby.'));
     return;
   }
-  const today = nowIso.slice(0, 10);
-  const shuffled = load('shuffle');
-  const seed = `${today}|${shuffled?.date === today ? shuffled.count : 0}`;
   const { ages } = prefs();
-  const events = pickEvents(getLocalEvents({ nowIso, hours: weather.hours, ages }), seed);
-  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages, count: SHOWN - events.length });
-  const eventRows = events.map((event) => eventRow(event, ages));
-  const ideaRows = ideas.map((idea) => row(idea, location.name));
-  root.replaceChildren(h('ul', {}, events[0]?.today ? [eventRows, ideaRows].flat() : [ideaRows, eventRows].flat()));
-  fit(root);
-}
-
-function shuffle() {
-  const date = localNow(getWeather().timezone).slice(0, 10);
-  const previous = load('shuffle');
-  save('shuffle', { date, count: (previous?.date === date ? previous.count : 0) + 1 });
-  renderActivities();
+  const context = { sky, weather, location, ages };
+  let items = getRound(context);
+  // The list changes with the weather and the time, so find the current one again rather than trust its position.
+  const at = items.findIndex((item) => keyOf(item) === current);
+  if (at >= 0) index = at;
+  if (at >= 0 && (skip || minute() - changedAt >= MINUTES_EACH)) index += 1;
+  if (index >= items.length) {
+    round += 1;
+    items = getRound(context);
+    index = items.length > 1 && keyOf(items[0]) === current ? 1 : 0;
+  }
+  const item = items[index];
+  if (!item) {
+    root.replaceChildren();
+    return;
+  }
+  if (skip || keyOf(item) !== current) changedAt = minute();
+  current = keyOf(item);
+  root.replaceChildren(item.date ? eventView(item, ages) : ideaView(item, location.name));
 }

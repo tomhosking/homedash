@@ -96,9 +96,8 @@ export function formatDistance(km) {
 const wide = matchMedia('(min-width: 700px) and (min-height: 600px)');
 
 // Matches the full-screen layout in style.css. Nothing scrolls there, so drop whole rows from the end until the list fits.
-// Rows marked data-keep are the last to go.
 export function fit(container) {
-  const rows = ['[data-row][data-keep]', '[data-row]:not([data-keep])'].flatMap((selector) => [...container.querySelectorAll(selector)]);
+  const rows = [...container.querySelectorAll('[data-row]')];
   rows.forEach((row) => { row.hidden = false; });
   if (!wide.matches) return;
   while (rows.length > 1 && container.scrollHeight > container.clientHeight + 1) rows.pop().hidden = true;
