@@ -3,24 +3,19 @@ import { $, button, closeDialog, h, openDialog } from './ui.js';
 
 const STARTERS = [
   {
-    id: 'v60', name: 'V60', dose: 15, water: 250, grind: 'Medium-fine', temp: '95°C', time: '3:00',
+    id: 'v60', name: 'V60', dose: 15, water: 250, grind: '65', temp: '95°C', time: '3:00',
     steps: 'Rinse the filter and warm the cone\nPour 50 g, swirl, and wait until 0:45\nPour to 150 g by 1:15\nPour to 250 g by 1:45, then swirl gently\nLet it drain, finishing around 3:00',
   },
   {
-    id: 'aeropress', name: 'AeroPress', dose: 11, water: 200, grind: 'Medium-fine', temp: '99°C', time: '2:30',
+    id: 'aeropress', name: 'AeroPress', dose: 11, water: 200, grind: '52', temp: '99°C', time: '2:30',
     steps: 'Set the AeroPress on the cup with a filter in the cap\nPour in all 200 g and rest the plunger on top\nWait until 2:00, then swirl\nWait 30 seconds\nPress gently, all the way down',
-  },
-  {
-    id: 'french-press', name: 'French press', dose: 30, water: 500, grind: 'Medium', temp: '99°C', time: '9:00',
-    steps: 'Pour in all the water and wait 4 minutes\nStir the crust and scoop off the foam\nWait another 5 minutes\nRest the plunger on the surface without pressing\nPour slowly',
-  },
-  {
-    id: 'espresso', name: 'Espresso', dose: 18, water: 36, grind: 'Fine', temp: '93°C', time: '0:28',
-    steps: 'Grind, level and tamp\nStart the shot and the timer together\nStop at 36 g in the cup, around 28 seconds\nToo fast: grind finer. Too slow: grind coarser',
   },
 ];
 
 const getRecipes = () => load('recipes', STARTERS);
+
+// A grinder setting means nothing on its own beside the temperature and time.
+const grindLabel = ({ grind }) => (/^[\d.]+$/.test(grind) ? `Grind ${grind}` : grind);
 
 const ratio = ({ dose, water }) => `1:${Number((water / dose).toFixed(1))}`;
 
@@ -30,7 +25,7 @@ export function renderCoffee() {
     h('button', { type: 'button', onclick: () => showRecipe(recipe) },
       h('span.name', {}, recipe.name),
       h('span.amounts', {}, `${recipe.dose} g`, h('i', {}, '→'), `${recipe.water} g`),
-      h('span.quiet', {}, [recipe.grind, recipe.temp, recipe.time].filter(Boolean).join(', '))))) : [h('li.empty', {}, 'No recipes yet.')]));
+      h('span.quiet', {}, [grindLabel(recipe), recipe.temp, recipe.time].filter(Boolean).join(', '))))) : [h('li.empty', {}, 'No recipes yet.')]));
 }
 
 function showRecipe(recipe) {
@@ -66,7 +61,7 @@ export function editRecipe(recipe) {
   const form = h('form', { onsubmit: submit },
     field('Name', 'name', { required: true, placeholder: 'Sunday V60' }),
     h('div.row', {}, field('Coffee (g)', 'dose', amount), field('Water, or espresso in the cup (g)', 'water', amount)),
-    h('div.row', {}, field('Grind', 'grind', { placeholder: 'Medium-fine' }), field('Temperature', 'temp', { placeholder: '95°C' }), field('Time', 'time', { placeholder: '3:00' })),
+    h('div.row', {}, field('Grind', 'grind', { placeholder: '65' }), field('Temperature', 'temp', { placeholder: '95°C' }), field('Time', 'time', { placeholder: '3:00' })),
     h('label', {}, 'Steps, one per line', h('textarea', { name: 'steps', rows: 6, value: recipe?.steps ?? '' })),
     h('footer', {}, h('button.primary', { type: 'submit' }, 'Save recipe'), recipe && button('Delete', remove)));
   openDialog(recipe ? `Edit ${recipe.name}` : 'Add a recipe', form);
