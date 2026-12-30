@@ -3,6 +3,7 @@ import { setUpAwake, updateAwake } from './awake.js';
 import { refreshEvents, renderEvents } from './calendar.js';
 import { editRecipe, renderCoffee } from './coffee.js';
 import { applyFont } from './font.js';
+import { setUpFullscreen } from './fullscreen.js';
 import { finishSignIn } from './oauth.js';
 import { refreshPlaces } from './places.js';
 import { openCalendars, openSettings } from './settings.js';
@@ -93,7 +94,7 @@ function tick() {
 
 renderCoffee();
 $('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()));
-$('settings').append(setUpAwake(), themeButton, iconButton('settings', 'Settings', () => settings()));
+$('settings').append(setUpFullscreen(), setUpAwake(), themeButton, iconButton('settings', 'Settings', () => settings()));
 await finishSignIn();
 renderSpotify(settings);
 refreshSpotify();

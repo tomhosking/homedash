@@ -34,6 +34,8 @@ const ICONS = {
   calendar: '<path d="M4 6h16v14H4zM4 10.5h16M8.500 3v5M15.500 3v5"/>',
   awake: '<path d="M3 4.500h18v12H3zM8.500 20h7"/><circle cx="12" cy="10.500" r="2.500" fill="currentColor"/>',
   awakeOff: '<path d="M3 4.500h18v12H3zM8.500 20h7M2.500 21.500l19-19"/>',
+  expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  shrink: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
   shuffle: '<path d="M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4v5.500H9M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 20v-5.500H15"/>',
   previous: '<path d="M6 5v14M19 5.5v13L9 12z"/>',
   next: '<path d="M18 5v14M5 5.5v13L15 12z"/>',
