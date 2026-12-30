@@ -14,7 +14,7 @@ It is a static page with no build step, server or accounts. Settings, recipes, c
 
 ### Weather
 
-The chart covers 06:00 to 22:00 today: temperature as a line, rain as a bar for each hour, and the wind speed under each time. The line below gives tomorrow's high and low, then the total rain and strongest wind between 06:00 and 22:00. Wind is in mph or km/h to match the distance setting.
+The chart covers 06:00 to 22:00 today: temperature as a line, rain as a bar for each hour, and the wind speed under each temperature. The line below gives tomorrow's high and low, then the total rain and strongest wind between 06:00 and 22:00. Wind is in mph or km/h to match the distance setting.
 
 ### Full screen
 

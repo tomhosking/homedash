@@ -115,8 +115,8 @@ main > *, .bottom > section { min-width: 0; min-height: 0; }
 .hourly ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; white-space: nowrap; }
 .hourly b { font-size: 1.75rem; line-height: 1.2; }
 .hourly span { font-size: 1.25rem; line-height: 1.2; color: var(--quiet); }
-/* The plot fills the space between the temperatures and the times */
-.hourly { --above: 2.9rem; --plot: 5rem; position: relative; }
+/* The plot fills the space between the wind speeds and the times */
+.hourly { --above: 4.2rem; --plot: 5rem; position: relative; }
 .hourly .plot { position: absolute; top: var(--above); left: 0; width: 100%; height: var(--plot); overflow: visible; border-bottom: 1px solid var(--rule); }
 .plot .wet { fill: var(--blue); opacity: 0.55; stroke: none; }
 p.wet { position: absolute; top: calc(var(--above) + var(--plot) - 1.5rem); padding: 0 0.4rem; font-size: 1.25rem; font-weight: 500; line-height: 1.5rem; white-space: nowrap; }
@@ -127,16 +127,15 @@ p.over { transform: translateX(-50%); text-shadow: 0 0 0.25rem var(--ground); }
 .plot path { vector-effect: non-scaling-stroke; }
 .plot .line { stroke: var(--red); stroke-width: 4; }
 .plot .now { stroke: var(--red); stroke-width: 13; }
-.hourly li { display: grid; grid-template-rows: calc(var(--above) + var(--plot) + 0.3rem) auto; justify-items: center; }
-.hourly li div { display: flex; align-items: center; gap: 0.4rem; height: 2.4rem; }
+.hourly li { display: grid; grid-template-rows: 2.3rem calc(var(--above) + var(--plot) - 2rem) auto; justify-items: center; }
+.hourly li div { display: flex; align-items: center; gap: 0.4rem; height: 2.3rem; }
 .hourly li svg, .tomorrow svg { width: 2.25rem; height: 2.25rem; }
 .tomorrow { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; font-size: 1.5rem; line-height: 1.2; white-space: nowrap; }
 .tomorrow > :first-child { margin-right: auto; }
 .tomorrow svg { flex: none; }
 .tomorrow .measure { display: flex; align-items: center; gap: 0.25rem; font-size: 1.25rem; margin-left: 0.4rem; }
 .tomorrow .measure svg { width: 1.4rem; height: 1.4rem; }
-.hourly li p { position: relative; text-align: center; }
-.hourly .wind { display: block; color: var(--ink); }
+.hourly .wind { color: var(--ink); }
 .tomorrow .text { overflow: hidden; text-overflow: ellipsis; margin-left: 0.4rem; }
 
 .panel { display: flex; flex-direction: column; }
@@ -309,11 +308,9 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   main { grid-template: "bar bar" auto "now weather" auto "forecast forecast" auto "events events" minmax(0, 1fr) "activities activities" auto "bottom bottom" auto / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 2rem; }
   #clock { font-size: 9.9rem; }
   #clock:has(small) { font-size: 9rem; }
-  .hourly { --plot: 4rem; }
+  .hourly { --plot: 3.6rem; }
   .next { padding-bottom: 0.4rem; }
   .strip { padding-top: 0.9rem; }
-  /* Beside the time, without moving it off its hour */
-  .hourly .wind { position: absolute; top: 0; left: calc(100% + 0.5rem); }
   .tomorrow > :first-child { margin-right: 0.5rem; }
   .current { gap: 0.6rem; }
   .current > svg { width: 5rem; height: 5rem; }

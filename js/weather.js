@@ -215,7 +215,7 @@ function dayChart(hours, nowIso, rems) {
 
   const ticks = hours.filter((hour, i) => i % 4 === 2).map((hour) => {
     const { text, icon: name } = describe(hour.code, hour.day);
-    return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('p', {}, h('span', {}, formatLocal(hour.time)), h('span.wind', {}, formatWind(hour.wind))));
+    return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('span.wind', {}, formatWind(hour.wind)), h('span', {}, formatLocal(hour.time)));
   });
   return h('div.hourly', {},
     svg('plot', '0 0 240 100', [
