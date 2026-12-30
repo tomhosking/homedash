@@ -14,7 +14,7 @@ const STARTERS = [
 
 const getRecipes = () => load('recipes', STARTERS);
 
-// A grinder setting means nothing on its own beside the temperature and time.
+// A grinder setting means nothing on its own.
 const grindLabel = ({ grind }) => (/^[\d.]+$/.test(grind) ? `Grind ${grind}` : grind);
 
 const ratio = ({ dose, water }) => `1:${Number((water / dose).toFixed(1))}`;
@@ -24,12 +24,12 @@ export function renderCoffee() {
   $('coffee').replaceChildren(...(recipes.length ? recipes.map((recipe) => h('li', {},
     h('button', { type: 'button', onclick: () => showRecipe(recipe) },
       h('span.name', {}, recipe.name),
-      h('span.amounts', {}, `${recipe.dose} g`, h('i', {}, '→'), `${recipe.water} g`),
-      h('span.quiet', {}, [grindLabel(recipe), recipe.temp].filter(Boolean).join(', '))))) : [h('li.empty', {}, 'No recipes yet.')]));
+      recipe.grind && h('span.grind', {}, grindLabel(recipe)),
+      h('span.quiet', {}, `${recipe.dose} g`, h('i', {}, '→'), `${recipe.water} g`, recipe.temp && `, ${recipe.temp}`)))) : [h('li.empty', {}, 'No recipes yet.')]));
 }
 
 function showRecipe(recipe) {
-  const facts = [['Coffee', `${recipe.dose} g`], ['Water', `${recipe.water} g`], ['Ratio', ratio(recipe)], ['Grind', recipe.grind], ['Temperature', recipe.temp], ['Time', recipe.time]];
+  const facts = [['Grind', recipe.grind], ['Coffee', `${recipe.dose} g`], ['Water', `${recipe.water} g`], ['Ratio', ratio(recipe)], ['Temperature', recipe.temp], ['Time', recipe.time]];
   const steps = recipe.steps.split('\n').filter((step) => step.trim());
   openDialog(recipe.name,
     h('dl.facts', {}, facts.filter(([, value]) => value).map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value)))),
