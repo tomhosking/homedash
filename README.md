@@ -14,7 +14,7 @@ It is a static page with no build step, server or accounts. Settings, recipes, c
 
 ### Full screen
 
-The corners button fills the whole screen, hiding Safari's bars. Swipe down, or tap the button again, to leave. The Home Screen app already has no Safari bars, so there it only hides the iPad's status bar.
+The corners button fills the whole screen, hiding Safari's bars. Swipe down, or tap the button again, to leave. Safari adds its own X in the top left corner, so the date moves along to make room. The Home Screen app already has no Safari bars, so there it only hides the iPad's status bar.
 
 ### Keeping the screen on
 

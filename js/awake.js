@@ -77,7 +77,7 @@ function renderAwake() {
   }
   const hint = $('awake-hint');
   hint.hidden = awake || !prefs().awake;
-  hint.textContent = failed ? 'Couldn’t keep the screen on. Set Auto-Lock to Never in the Settings app.' : 'Tap anywhere to keep the screen on';
+  hint.textContent = failed ? 'Couldn’t keep the screen on. Set Auto-Lock to Never in the Settings app.' : 'Tap to keep the screen on';
 }
 
 export function setUpAwake() {

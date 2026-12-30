@@ -101,6 +101,4 @@ export function fit(container) {
   rows.forEach((row) => { row.hidden = false; });
   if (!wide.matches) return;
   while (rows.length > 1 && container.scrollHeight > container.clientHeight + 1) rows.pop().hidden = true;
-  const last = rows.at(-1);
-  if (last?.dataset.row === 'heading') last.hidden = true;
 }

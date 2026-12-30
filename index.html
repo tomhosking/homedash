@@ -20,16 +20,17 @@
 </head>
 <body>
   <main>
-    <section class="now" aria-label="Time and date">
-      <time id="clock"></time>
+    <header class="bar">
       <p id="date"></p>
+      <p class="quiet" id="awake-hint" hidden>Tap to keep the screen on</p>
+      <div id="settings"></div>
+    </header>
+
+    <section class="now" aria-label="Time">
+      <time id="clock"></time>
     </section>
 
-    <div class="top">
-      <section class="weather" id="weather" aria-label="Weather"></section>
-      <div id="settings"></div>
-    </div>
-
+    <section class="weather" id="weather" aria-label="Weather"></section>
     <section class="forecast weather" id="forecast" aria-label="Forecast" hidden></section>
 
     <section class="panel events" aria-labelledby="events-title">
@@ -38,19 +39,19 @@
     </section>
 
     <section class="panel activities" aria-labelledby="activities-title">
-      <header><h2 id="activities-title">Things to do</h2><p class="quiet" id="activities-why"></p><div id="activities-actions"></div></header>
+      <header><h2 id="activities-title">Things to do</h2><div id="activities-actions"></div></header>
       <div class="fit" id="activities"></div>
     </section>
 
     <div class="bottom">
-      <section class="panel coffee" aria-labelledby="coffee-title">
-        <header><h2 id="coffee-title">Coffee</h2><p class="quiet" id="awake-hint" hidden>Tap anywhere to keep the screen on</p><div id="coffee-actions"></div></header>
+      <section class="strip" aria-label="Coffee">
         <ul id="coffee"></ul>
+        <div id="coffee-actions"></div>
       </section>
 
-      <section class="panel spotify" aria-labelledby="spotify-title">
-        <header><h2 id="spotify-title">Spotify</h2><div id="spotify-actions"></div></header>
+      <section class="strip" aria-label="Spotify">
         <div id="spotify"></div>
+        <div id="spotify-actions"></div>
       </section>
     </div>
   </main>

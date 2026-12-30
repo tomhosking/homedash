@@ -1,9 +1,9 @@
 import { load, prefs, save } from './store.js';
 import { getPlaces } from './places.js';
 import { $, fit, formatDistance, formatLocal, h, iconButton } from './ui.js';
-import { getLocation, getWeather, localNow } from './weather.js';
+import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
-const SHOWN = 5;
+const SHOWN = 3;
 
 // kind    needs a nearby place of that kind; without it the idea works anywhere
 // ages    youngest and oldest it suits, everyone by default
@@ -108,8 +108,6 @@ function suitsPlace(name, [youngest]) {
   return youngest < 3 || !/baby|toddler/i.test(name);
 }
 
-const isWet = (hour) => hour.chance >= 50 || hour.rain >= 0.3 || hour.code >= 51;
-const isSnow = (hour) => [71, 73, 75, 77, 85, 86].includes(hour.code);
 
 // Sums up the rest of today at the chosen place.
 export function readSky(weather, nowIso) {
@@ -154,23 +152,6 @@ export function readSky(weather, nowIso) {
 
 const minutesOf = (iso) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
 const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-
-function summary(sky) {
-  if (sky.dark) {
-    if (sky.clearNight) return 'Clear tonight';
-    return sky.nowIso < sky.sunset ? `Dark by ${formatLocal(sky.sunset)}` : 'Dark out';
-  }
-  if (sky.thunder) return 'Thunderstorms about';
-  if (sky.gale) return 'Very windy';
-  if (sky.bitter) return 'Bitterly cold';
-  if (!sky.outdoors) return sky.snow ? 'Snow for most of the day' : 'Wet until dark';
-  if (sky.dry.length === sky.window.length) return 'Dry until dark';
-  const [first, last] = [sky.dry[0], sky.dry.at(-1)];
-  const end = `${last.time.slice(0, 11)}${String(Number(last.time.slice(11, 13)) + 1).padStart(2, '0')}:00`;
-  if (first === sky.window[0]) return `Dry until ${formatLocal(end)}`;
-  if (last === sky.window.at(-1)) return `Dry from ${formatLocal(first.time)}`;
-  return `Dry from ${formatLocal(first.time)} to ${formatLocal(end)}`;
-}
 
 // Ideas for the same kind of place split the ages between them. The youngest decides the wording, and
 // older ones can come along if any idea for that place suits them.
@@ -231,17 +212,17 @@ export function suggest({ sky, places, lat, seed, ages }) {
   });
   const outdoor = distinct.filter((idea) => idea.out);
   const indoor = distinct.filter((idea) => !idea.out);
-  const wanted = Math.min(outdoor.length, Math.max(3, SHOWN - indoor.length));
+  const wanted = Math.min(outdoor.length, Math.max(2, SHOWN - indoor.length));
   return [...outdoor.slice(0, wanted), ...indoor.slice(0, SHOWN - wanted)];
 }
 
 // What to do comes first, then where or how.
-function row(idea, city, mixed) {
+function row(idea, city) {
   const map = () => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`;
-  const [title, ...details] = idea.kind
-    ? [idea.text, h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`]
-    : [idea.name, idea.text];
-  return h('li', { 'data-row': 'idea' }, h('span.what', {}, title, ' ', h('small', {}, details)), mixed && idea.out && h('span.quiet', {}, 'Outdoors'));
+  const [title, detail] = idea.kind
+    ? [idea.text, h('small', {}, h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`)]
+    : [idea.name, h('small.tip', {}, idea.text)];
+  return h('li', { 'data-row': 'idea' }, title, ' ', detail);
 }
 
 export function renderActivities() {
@@ -251,7 +232,6 @@ export function renderActivities() {
   const nowIso = weather && localNow(weather.timezone);
   const sky = weather && readSky(weather, nowIso);
   $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show different ideas', shuffle)] : []));
-  $('activities-why').textContent = location && sky ? summary(sky) : '';
   if (!location || !sky) {
     root.replaceChildren(h('p.empty', {}, location ? 'Waiting for today’s forecast…' : 'Ideas for today, picked for the season, the weather and what’s nearby.'));
     return;
@@ -260,8 +240,7 @@ export function renderActivities() {
   const shuffled = load('shuffle');
   const seed = `${today}|${shuffled?.date === today ? shuffled.count : 0}`;
   const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages: prefs().ages });
-  const mixed = ideas.some((idea) => idea.out) && ideas.some((idea) => !idea.out);
-  root.replaceChildren(h('ul', {}, ideas.map((idea) => row(idea, location.name, mixed))));
+  root.replaceChildren(h('ul', {}, ideas.map((idea) => row(idea, location.name))));
   fit(root);
 }
 

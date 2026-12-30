@@ -108,14 +108,14 @@ function dayLabel(date) {
   return date.toLocaleDateString(navigator.language, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function eventRow(event) {
+function eventRow(event, day) {
   const ongoing = !event.allDay && event.start <= Date.now();
   const when = event.allDay ? 'All day' : ongoing ? 'Now' : formatDate(new Date(event.start));
   const dot = h('i');
   if (event.colour) dot.style.background = event.colour;
   return h(`li${ongoing ? '.ongoing' : ''}`, { 'data-row': 'event' },
-    h('span.when', {}, when), dot,
-    h('span.what', {}, event.title, ongoing ? h('small', {}, `until ${formatDate(new Date(event.end))}`) : event.place && h('small', {}, event.place)));
+    h('span.quiet', {}, day), h('span.when', {}, when), dot,
+    h('span.what', {}, event.title, ongoing && h('small', {}, `until ${formatDate(new Date(event.end))}`)));
 }
 
 // The one to show large: whatever is on now, unless it lasts most of the day, or else the next to start within a day.
@@ -161,18 +161,14 @@ export function renderEvents(openSettings, openCalendars) {
   }
 
   const midnight = new Date().setHours(0, 0, 0, 0);
-  const days = new Map();
   const shown = shownEvents();
   const next = pickNext(shown);
-  for (const event of shown.filter((item) => item !== next)) {
-    const day = new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
-    days.set(day, [...(days.get(day) ?? []), event]);
-  }
-  const groups = [...days].sort(([a], [b]) => a - b).map(([day, events]) => [
-    h('h3', { 'data-row': 'heading' }, dayLabel(new Date(day))),
-    h('ul', {}, events.map(eventRow)),
-  ]);
+  const dayOf = (event) => new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
+  const rest = shown.filter((event) => event !== next).sort((a, b) => dayOf(a) - dayOf(b));
+  const label = (day) => (day === midnight ? 'Today' : new Date(day).toLocaleDateString(navigator.language, { weekday: 'short' }));
+  // Only the first event of each day names it.
+  const rows = rest.map((event, i) => eventRow(event, i && dayOf(rest[i - 1]) === dayOf(event) ? '' : label(dayOf(event))));
   const empty = load('events') ? 'Nothing in the next week.' : 'Loading your events…';
-  root.replaceChildren(...[problem && h('p.problem', {}, problem), next && nextEvent(next), ...(groups.length ? groups.flat() : [!problem && !next && h('p.empty', {}, empty)])].filter(Boolean));
+  root.replaceChildren(...[problem && h('p.problem', {}, problem), next && nextEvent(next), rows.length ? h('ul', {}, rows) : !problem && !next && h('p.empty', {}, empty)].filter(Boolean));
   fit(root);
 }

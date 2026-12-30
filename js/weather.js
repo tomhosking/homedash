@@ -28,14 +28,17 @@ const CODES = {
   85: ['Snow showers', 'snow'],
   86: ['Heavy snow showers', 'snow'],
   95: ['Thunderstorm', 'storm'],
-  96: ['Thunderstorm with hail', 'storm'],
-  99: ['Thunderstorm with hail', 'storm'],
+  96: ['Thunder and hail', 'storm'],
+  99: ['Thunder and hail', 'storm'],
 };
 
 function describe(code, day = true) {
   const [text, dayIcon, nightIcon] = CODES[code] ?? CODES[3];
   return { text, icon: day ? dayIcon : nightIcon ?? dayIcon };
 }
+
+export const isWet = (hour) => hour.chance >= 50 || hour.rain >= 0.3 || hour.code >= 51;
+export const isSnow = (hour) => [71, 73, 75, 77, 85, 86].includes(hour.code);
 
 export const getLocation = () => load('location');
 
@@ -81,11 +84,11 @@ export async function refreshWeather() {
   const params = new URLSearchParams({
     latitude: location.lat,
     longitude: location.lon,
-    current: 'temperature_2m,apparent_temperature,weather_code,is_day',
+    current: 'temperature_2m,weather_code,is_day',
     hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,cloud_cover,is_day',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+    daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset',
     timezone: 'auto',
-    forecast_days: 6,
+    forecast_days: 2,
   });
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
   if (!response.ok) throw new Error(`Forecast failed (${response.status})`);
@@ -106,10 +109,8 @@ export async function refreshWeather() {
   }));
   const days = data.daily.time.map((date, i) => ({
     date,
-    code: data.daily.weather_code[i],
     max: data.daily.temperature_2m_max[i],
     min: data.daily.temperature_2m_min[i],
-    chance: data.daily.precipitation_probability_max[i] ?? 0,
     sunrise: data.daily.sunrise[i],
     sunset: data.daily.sunset[i],
   }));
@@ -118,7 +119,6 @@ export async function refreshWeather() {
     timezone: data.timezone,
     now: {
       temp: data.current.temperature_2m,
-      feels: data.current.apparent_temperature,
       code: data.current.weather_code,
       day: Boolean(data.current.is_day),
     },
@@ -132,7 +132,8 @@ export function localNow(timezone) {
   return new Date().toLocaleString('sv-SE', { timeZone: timezone }).replace(' ', 'T').slice(0, 16);
 }
 
-const CHART_HOURS = 24;
+// Waking hours, the part of the day worth showing.
+const isDaytime = (hour) => hour.time.slice(11) >= '06:00' && hour.time.slice(11) <= '22:00';
 // Even on a mild day the curve spans this many degrees, so small changes don't look dramatic.
 const MIN_SPAN = 6;
 
@@ -156,49 +157,50 @@ function curve(points) {
   }, `M${points[0][0]} ${points[0][1].toFixed(1)}`);
 }
 
-// Temperature as a line, chance of rain as bars, night shaded. Drawn on a 240 by 100 grid, stretched to fit.
-function hourlyChart(hours) {
+// Temperature as a line, chance of rain as bars, night shaded and earlier hours faded. Drawn on a 240 by 100 grid,
+// stretched to fit.
+function dayChart(hours, nowIso) {
   const temps = hours.map((hour) => hour.temp);
   const middle = (Math.max(...temps) + Math.min(...temps)) / 2;
   const span = Math.max(Math.max(...temps) - Math.min(...temps), MIN_SPAN);
-  const step = 240 / CHART_HOURS;
-  const height = (temp) => 62 - ((temp - middle) / span) * 48;
+  const step = 240 / (hours.length - 1);
+  const height = (temp) => 50 - ((temp - middle) / span) * 72;
   const line = curve(hours.map((hour, i) => [i * step, height(hour.temp)]));
   const column = (className, i, width, tall) => {
     const left = Math.max(i * step - width / 2, 0);
     const right = Math.min(i * step + width / 2, 240);
     return `<rect class="${className}" x="${left}" y="${100 - tall}" width="${right - left}" height="${tall}"/>`;
   };
-  // Clear of the line on both sides, even where it is steep.
-  const labelHeight = (i) => Math.min(...[i - 1, i, i + 1].filter((n) => hours[n]).map((n) => (height(hours[n].temp) + height(hours[i].temp)) / 2));
+  const isPast = (hour) => hour.time.slice(0, 13) < nowIso.slice(0, 13);
+  const now = hours.findIndex((hour) => hour.time.slice(0, 13) === nowIso.slice(0, 13));
+  const past = now < 0 ? (isPast(hours.at(-1)) ? 240 : 0) : now * step;
 
-  const ticks = hours.map((hour, i) => ({ ...hour, i })).filter(({ i }) => i % 4 === 2).map((hour) => {
+  const ticks = hours.filter((hour, i) => i % 4 === 2).map((hour) => {
     const { text, icon: name } = describe(hour.code, hour.day);
-    const temp = h('b', {}, formatTemp(hour.temp));
-    temp.style.top = `${labelHeight(hour.i)}%`;
-    return h('li', { title: text }, h('span', {}, formatLocal(hour.time)), icon(name), h('div', {}, temp),
-      h('span.chance', {}, hour.chance >= 20 ? `${hour.chance}%` : ''));
+    return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('span', {}, formatLocal(hour.time)));
   });
   return h('div.hourly', {},
     svg('plot', '0 0 240 100', [
       ...hours.map((hour, i) => (hour.day ? '' : column('night', i, step + 0.2, 100))),
-      ...hours.map((hour, i) => column('wet', i, step * 0.6, hour.chance * 0.7)),
-      `<path class="line" d="${line}"/><path class="now" d="M0 ${height(hours[0].temp).toFixed(1)}h0"/>`,
+      ...hours.map((hour, i) => (hour.chance >= 20 ? column('wet', i, step * 0.6, hour.chance * 0.9) : '')),
+      `<path class="line" d="${line}"/><rect class="fade" x="-3" y="-10" width="${past ? past + 3 : 0}" height="110"/>`,
+      now < 0 ? '' : `<path class="now" d="M${past} ${height(hours[now].temp).toFixed(1)}h0"/>`,
     ].join('')),
-    h('ul', { ariaLabel: 'Next 24 hours' }, ticks));
+    h('ul', { ariaLabel: 'Today' }, ticks));
 }
 
-function dailyRanges(days) {
-  const top = Math.max(...days.map((day) => day.max));
-  const span = Math.max(top - Math.min(...days.map((day) => day.min)), MIN_SPAN);
-  return h('ul.daily', { ariaLabel: 'Next days' }, days.map((day) => {
-    const { text, icon: name } = describe(day.code);
-    const weekday = new Date(`${day.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
-    const bar = h('i');
-    bar.style.top = `${((top - day.max) / span) * 100}%`;
-    bar.style.height = `${((day.max - day.min) / span) * 100}%`;
-    return h('li', { title: text }, h('span', {}, weekday), icon(name), h('div', {}, bar), h('b', {}, formatTemp(day.max)), h('span', {}, formatTemp(day.min)));
-  }));
+// The codes run roughly from fair to foul, so the highest one sums up the day.
+function tomorrowSummary(hours, { max, min }) {
+  const { text, icon: name } = describe(Math.max(...hours.map((hour) => hour.code)));
+  return h('p.tomorrow', {}, h('span', {}, 'Tomorrow'), icon(name), h('b', {}, formatTemp(max)), h('span.quiet', {}, formatTemp(min)), h('span.text', {}, text));
+}
+
+// When the rain starts today, or when it stops for long enough to be worth going out.
+function outlook(now, hours) {
+  const wet = now.code >= 51;
+  const change = hours.find((hour, i) => i > 0 && (wet ? !hours.slice(i, i + 3).some(isWet) : isWet(hour)));
+  if (change?.time.slice(0, 10) !== hours[0].time.slice(0, 10)) return wet ? 'staying wet' : 'staying dry';
+  return `${wet ? 'dry' : isSnow(change) ? 'snow' : 'rain'} from ${formatLocal(change.time)}`;
 }
 
 export function renderWeather(openSettings) {
@@ -216,23 +218,20 @@ export function renderWeather(openSettings) {
   }
 
   const nowIso = localNow(weather.timezone);
-  const todayDate = nowIso.slice(0, 10);
-  const today = weather.days.find((day) => day.date === todayDate);
-  const hours = weather.hours.filter((hour) => hour.time.slice(0, 13) >= nowIso.slice(0, 13)).slice(0, CHART_HOURS + 1);
-  const days = weather.days.filter((day) => day.date > todayDate).slice(0, 5);
+  const [today, tomorrow] = weather.days.filter((day) => day.date >= nowIso.slice(0, 10));
+  const daytime = (day) => weather.hours.filter((hour) => hour.time.startsWith(day?.date) && isDaytime(hour));
+  const hours = weather.hours.filter((hour) => hour.time.slice(0, 13) >= nowIso.slice(0, 13));
   const current = describe(weather.now.code, weather.now.day);
   const stale = Date.now() - weather.fetchedAt > 2 * 3600e3;
 
   const updated = new Date(weather.fetchedAt).toLocaleString(navigator.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
+  const temp = formatTemp(weather.now.temp);
   root.replaceChildren(
-    h('div.current', {}, icon(current.icon), h('strong', {}, formatTemp(weather.now.temp)),
+    h(`div.current${temp.length > 3 ? '.long' : ''}`, {}, icon(current.icon), h('strong', {}, temp),
       today && h('p.quiet', {}, h('span', {}, `High ${formatTemp(today.max)}`), h('span', {}, `Low ${formatTemp(today.min)}`))),
-    h('p.conditions', {}, current.text, ' ', h('span.quiet', {}, stale ? `last updated ${updated}` : `feels like ${formatTemp(weather.now.feels)}`)),
+    h('p.conditions', {}, current.text, h('span.quiet', {}, stale ? `, last updated ${updated}` : hours.length ? `, ${outlook(weather.now, hours)}` : '')),
   );
-  $('forecast').replaceChildren(
-    ...(hours.length > 1 ? [hourlyChart(hours)] : []),
-    ...(days.length ? [dailyRanges(days)] : []),
-  );
-  $('forecast').hidden = !$('forecast').childElementCount;
+  $('forecast').hidden = !today;
+  if (today) $('forecast').replaceChildren(dayChart(daytime(today), nowIso), tomorrow ? tomorrowSummary(daytime(tomorrow), tomorrow) : '');
 }

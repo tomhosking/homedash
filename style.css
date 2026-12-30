@@ -17,12 +17,13 @@
   --ground: hsl(215 45% 98%);
   --field: #fff;
   --ink: hsl(215 55% 15%);
-  --quiet: hsl(215 18% 41%);
+  --quiet: hsl(215 22% 35%);
   --rule: hsl(215 28% 85%);
   --tint: hsl(215 45% 93%);
   --blue: hsl(215 65% 42%);
   --red: hsl(8 76% 47%);
   --gap: 2.5rem;
+  --gutter: 2.5rem;
   color-scheme: light;
   font-family: Chosen, Tofino, "Tofino Pro", "Tofino Personal", "Tofino Pro Personal", futura-pt, Futura, "Futura PT", Jost, "Century Gothic", "Avenir Next", sans-serif;
 }
@@ -30,7 +31,7 @@
   --ground: hsl(215 42% 9%);
   --field: hsl(215 38% 13%);
   --ink: hsl(215 35% 92%);
-  --quiet: hsl(215 18% 66%);
+  --quiet: hsl(215 20% 74%);
   --rule: hsl(215 26% 25%);
   --tint: hsl(215 32% 17%);
   --blue: hsl(215 80% 72%);
@@ -42,7 +43,7 @@
     --ground: hsl(215 42% 9%);
     --field: hsl(215 38% 13%);
     --ink: hsl(215 35% 92%);
-    --quiet: hsl(215 18% 66%);
+    --quiet: hsl(215 20% 74%);
     --rule: hsl(215 26% 25%);
     --tint: hsl(215 32% 17%);
     --blue: hsl(215 80% 72%);
@@ -76,7 +77,7 @@ button.icon { display: grid; place-items: center; width: max(2.75rem, 44px); hei
 button.icon:hover { color: var(--ink); background: none; }
 button.icon.on { color: var(--red); }
 video.awake { position: fixed; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-button.icon svg { width: 1.375rem; height: 1.375rem; }
+button.icon svg { width: 1.5rem; height: 1.5rem; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -84,100 +85,97 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; strok
 main {
   display: grid;
   gap: var(--gap);
-  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right)) max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) max(var(--gap), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
 }
-main > section, .top, .bottom, .bottom > section { min-width: 0; min-height: 0; }
+main > *, .bottom > section { min-width: 0; min-height: 0; }
 .bottom { display: grid; gap: var(--gap); }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; }
+#date { flex: 1; font-size: 1.75rem; font-weight: 500; line-height: 1.15; }
+#settings { display: flex; margin-right: -0.7rem; }
+#awake-hint { order: 1; flex-basis: 100%; line-height: 1.2; }
 
 #clock { display: block; font-size: clamp(6rem, 30vw, 12.5rem); font-weight: 500; line-height: 0.82; letter-spacing: -0.04em; white-space: nowrap; font-variant-numeric: lining-nums; }
 #clock span { position: relative; top: -0.06em; color: var(--red); }
 #clock small { display: inline; font-size: 0.2em; letter-spacing: 0; margin-left: 0.3em; }
-#date, .conditions { font-size: 1.75rem; margin-top: 1.25rem; line-height: 1.2; }
 
-.top { position: relative; }
-#settings { position: absolute; top: -0.7rem; right: -0.7rem; z-index: 1; display: flex; }
-#weather > .empty { padding-right: 12.5rem; }
-.current { display: flex; align-items: flex-end; gap: 0.75rem; }
-.current > svg { width: 5rem; height: 5rem; flex: none; stroke-width: 1.1; margin: -0.4rem 0; }
-.current strong { font-size: 6rem; line-height: 0.82; letter-spacing: -0.04em; }
-.current p { font-size: 1.125rem; line-height: 1.3; white-space: nowrap; }
+.current { display: flex; align-items: center; gap: 1rem; }
+.current > svg { width: 7rem; height: 7rem; flex: none; stroke-width: 1.1; margin: -0.6rem 0 -0.6rem -0.5rem; }
+.current strong { font-size: 7.5rem; line-height: 0.82; letter-spacing: -0.04em; }
+.current p { font-size: 1.5rem; line-height: 1.3; white-space: nowrap; }
 .current span { display: block; }
+.conditions { font-size: 1.75rem; line-height: 1.2; margin-top: 1rem; text-wrap: balance; }
+#weather > .empty, #weather > button { font-size: 1.25rem; }
 .weather svg { color: var(--blue); }
 .weather .cloud { fill: var(--tint); }
 .weather .sun { stroke: var(--red); }
 
-.forecast, .panel { border-top: 1px solid var(--rule); }
-.forecast { padding-top: 1rem; }
-/* The plot sits behind the third row of the list, so both use these heights */
-.hourly { --above: 3.1rem; --plot: 4rem; position: relative; }
+.forecast, .panel, .strip { border-top: 1px solid var(--rule); }
+.forecast { padding-top: 0.9rem; }
+.hourly ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; white-space: nowrap; }
+.hourly b { font-size: 1.75rem; line-height: 1.2; }
+.hourly span { font-size: 1.25rem; line-height: 1.2; color: var(--quiet); }
+/* The plot fills the space between the temperatures and the times */
+.hourly { --above: 2.9rem; --plot: 5rem; position: relative; }
 .hourly .plot { position: absolute; top: var(--above); left: 0; width: 100%; height: var(--plot); overflow: visible; border-bottom: 1px solid var(--rule); }
 .plot .night { fill: var(--tint); stroke: none; }
-.plot .wet { fill: var(--blue); opacity: 0.3; stroke: none; }
+.plot .wet { fill: var(--blue); opacity: 0.35; stroke: none; }
+.plot .fade { fill: var(--ground); opacity: 0.6; stroke: none; }
+.past { opacity: 0.45; }
 .plot path { vector-effect: non-scaling-stroke; }
-.plot .line { stroke: var(--red); stroke-width: 3; }
-.plot .now { stroke: var(--red); stroke-width: 10; }
-.hourly ul { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.hourly li { display: grid; grid-template-rows: 1.25rem calc(var(--above) - 1.25rem) var(--plot) 1.35rem; justify-items: center; align-items: center; }
-.hourly li svg, .daily svg { width: 1.75rem; height: 1.75rem; }
-.hourly li div { position: relative; width: 100%; height: 100%; }
-.hourly li b { position: absolute; left: 0; right: 0; text-align: center; font-size: 1.125rem; line-height: 1; transform: translateY(calc(-100% - 0.35rem)); }
-.hourly span, .daily span { color: var(--quiet); line-height: 1.2; white-space: nowrap; }
-.hourly .chance { color: var(--blue); }
-
-.daily { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 0.75rem; }
-.daily li { display: grid; grid-template: "name bar max" 1.5rem "icon bar min" 1.6rem / 2rem auto auto; column-gap: 0.4rem; justify-content: start; align-items: center; justify-items: start; }
-.daily li > span:first-child { grid-area: name; }
-.daily svg { grid-area: icon; }
-.daily div { grid-area: bar; position: relative; width: 0.35rem; height: 100%; border-radius: 1rem; background: var(--tint); }
-.daily i { position: absolute; left: 0; width: 100%; min-height: 0.35rem; border-radius: inherit; background: var(--red); }
-.daily b { grid-area: max; font-size: 1.25rem; line-height: 1.2; }
-.daily li > span:last-child { grid-area: min; }
+.plot .line { stroke: var(--red); stroke-width: 4; }
+.plot .now { stroke: var(--red); stroke-width: 13; }
+.hourly li { display: grid; grid-template-rows: calc(var(--above) + var(--plot) + 0.3rem) auto; justify-items: center; }
+.hourly li div { display: flex; align-items: center; gap: 0.4rem; height: 2.4rem; }
+.hourly li svg, .tomorrow svg { width: 2.25rem; height: 2.25rem; }
+.tomorrow { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; font-size: 1.5rem; line-height: 1.2; white-space: nowrap; }
+.tomorrow > :first-child { margin-right: auto; }
+.tomorrow svg { flex: none; }
+.tomorrow .text { overflow: hidden; text-overflow: ellipsis; margin-left: 0.4rem; }
 
 .panel { display: flex; flex-direction: column; }
-.panel > header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; flex: none; }
-.panel > header h2 { font-size: 1rem; }
-.panel > header > p { margin-right: auto; }
+.panel > header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.25rem; flex: none; }
+.panel > header h2 { font-size: 1.25rem; color: var(--quiet); }
 .panel > header > div { display: flex; margin-right: -0.7rem; }
 .panel > header > div button:not(.icon) { margin-right: 0.7rem; }
-#awake-hint { margin: 0 0 0 auto; text-align: right; line-height: 1.2; }
-.fit { flex: 1; min-height: 0; }
+.fit { flex: 1; min-height: 0; font-size: 1.5rem; line-height: 1.25; }
+.fit small { display: inline; margin-left: 0.4rem; font-size: 1.25rem; }
+.fit .empty, .fit .problem, .fit button { font-size: 1.25rem; }
 
-.next { padding-bottom: 0.5rem; font-size: 1.375rem; line-height: 1.3; }
-.next .title { font-size: 2.25rem; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 0.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.events h3 { padding: 0.75rem 0 0.2rem; color: var(--quiet); font-weight: 400; }
-.events h3:first-child { padding-top: 0; }
-.events li { display: grid; grid-template-columns: 4.75rem 0.6rem 1fr; column-gap: 0.75rem; align-items: baseline; padding: 0.25rem 0; font-size: 1.25rem; line-height: 1.3; }
-main:has(#clock small) .events li { grid-template-columns: 6rem 0.6rem 1fr; }
-.events li i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--quiet); }
+.next { padding-bottom: 1rem; }
+.next .title { font-size: 2.75rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 0.15rem; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.next .when { font-size: inherit; }
+.events li { display: grid; grid-template-columns: 4.25rem 5.25rem 0.7rem 1fr; column-gap: 0.75rem; align-items: baseline; padding: 0.35rem 0; }
+main:has(#clock small) .events li { grid-template-columns: 4.25rem 6.75rem 0.7rem 1fr; }
+.events li i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--quiet); }
 .when { white-space: nowrap; }
 .ongoing .when { color: var(--red); }
 .what { min-width: 0; overflow-wrap: anywhere; }
-.events small { display: inline; margin-left: 0.6rem; font-size: 1rem; }
 
-.activities li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.35rem 0; font-size: 1.25rem; line-height: 1.25; }
+.activities li { padding: 0.35rem 0; }
 .activities li:first-child { padding-top: 0; }
-.activities small, .activities li > .quiet { font-size: 1rem; }
-.activities small { display: inline; margin-left: 0.4rem; }
 
-#coffee { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); overflow-x: auto; scrollbar-width: none; }
-#coffee li + li { border-left: 1px solid var(--rule); }
-#coffee button { display: grid; gap: 0.15rem; width: 100%; height: 100%; align-content: start; text-align: left; border: 0; padding: 0.25rem 1.25rem 0.5rem; }
-#coffee li:first-child button { padding-left: 0; }
+.strip { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1.25rem; }
+.strip > div:last-child { display: flex; flex: none; margin-right: -0.7rem; }
+#coffee { flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); overflow-x: auto; scrollbar-width: none; }
+#coffee button { display: grid; gap: 0.2rem; width: 100%; height: 100%; align-content: start; text-align: left; border: 0; padding: 0 0.75rem 0 0; font-size: 1.25rem; }
 #coffee button:hover { background: none; }
 #coffee button:hover .name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 #coffee button:focus-visible { outline-offset: -2px; }
-.name { font-size: 1.125rem; }
-.amounts { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; white-space: nowrap; }
-.amounts i { font-style: normal; font-family: Jost, sans-serif; font-weight: 400; color: var(--red); margin: 0 0.35em; }
+.name { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.01em; }
+.amounts { font-size: 1.4rem; white-space: nowrap; }
+.amounts i { font-style: normal; font-family: Jost, sans-serif; color: var(--red); margin: 0 0.3em; }
 
-#spotify { display: flex; align-items: center; gap: 0.9rem; min-height: 4.5rem; padding-top: 0.25rem; }
+#spotify { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; font-size: 1.25rem; }
 #spotify:has(.problem) { flex-wrap: wrap; }
-#spotify img { width: 4.25rem; height: 4.25rem; border-radius: 4px; flex: none; }
+#spotify img { width: 5rem; height: 5rem; border-radius: 4px; flex: none; }
 #spotify p { min-width: 0; margin: 0; }
 #spotify p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#spotify p > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 1.125rem; line-height: 1.25; text-decoration: none; }
+#spotify p > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 1.4rem; line-height: 1.2; text-decoration: none; }
+#spotify small { font-size: 1.15rem; }
 #spotify a:hover { text-decoration: underline; }
 #spotify-actions button { color: var(--blue); }
+#spotify-actions svg { width: 1.9rem; height: 1.9rem; }
 
 /* Dialog */
 dialog { width: min(40rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.5rem 2rem 2rem; border: 1px solid var(--ink); background: var(--ground); color: var(--ink); }
@@ -227,59 +225,75 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 .steps li::marker { color: var(--quiet); }
 
 @media (max-width: 599px) {
-  :root { --gap: 1.5rem; }
+  :root { --gap: 1.5rem; --gutter: 1.5rem; }
   dialog { padding: 1rem 1.25rem 1.5rem; }
-  #weather { padding-top: 2.25rem; }
-  #weather > .empty { padding-right: 0; }
-  .daily li { grid-template: "name name" 1.4rem "icon icon" 2.2rem "bar max" 1.5rem "bar min" 1.4rem / auto auto; justify-content: center; }
-  .daily li > span:first-child, .daily svg { justify-self: center; }
+  #date { font-size: 1.375rem; }
+  .current > svg { width: 5.5rem; height: 5.5rem; }
+  .current strong { font-size: 5.5rem; }
+  .long strong { font-size: 4.25rem; }
+  .current p { font-size: 1.25rem; }
+  .conditions { font-size: 1.375rem; }
+  .next .title { font-size: 2.25rem; }
+  .hourly li svg { width: 1.75rem; height: 1.75rem; }
+  .hourly li div { gap: 0.2rem; }
+  .fit { font-size: 1.375rem; }
+  .events li { grid-template-columns: 3.7rem 4.5rem 0.7rem 1fr; column-gap: 0.5rem; }
+  main:has(#clock small) .events li { grid-template-columns: 3.7rem 5.75rem 0.7rem 1fr; }
+  .strip { gap: 0.5rem; }
+  #coffee { grid-auto-columns: minmax(8.75rem, 1fr); }
+  .amounts { font-size: 1.25rem; }
+  #spotify { gap: 0.75rem; }
+  #spotify img { width: 4rem; height: 4rem; }
+  #spotify p > a { font-size: 1.25rem; }
 }
 
 /* On an iPad or larger the dashboard fills the screen exactly, with type sized to the screen so it
    reads from across a room. */
 @media (min-width: 700px) and (min-height: 600px) {
-  :root { --gap: 1.75rem; }
-  main { height: 100vh; height: 100dvh; padding-inline: max(2.25rem, env(safe-area-inset-left)) max(2.25rem, env(safe-area-inset-right)); }
-  .now { grid-area: now; }
-  .top { grid-area: top; }
+  :root { --gap: 1.5rem; --gutter: 2.25rem; }
+  main { height: 100vh; height: 100dvh; padding-top: max(1.1rem, env(safe-area-inset-top)); }
+  .bar { grid-area: bar; flex-wrap: nowrap; }
+  #date { flex: none; }
+  #awake-hint { order: 0; flex: 0 1 auto; margin-left: auto; font-size: 1.125rem; text-align: right; text-wrap: balance; }
+  #awake-hint[hidden] + #settings { margin-left: auto; }
+  .now { grid-area: now; align-self: center; }
+  #weather { grid-area: weather; align-self: center; }
   .forecast { grid-area: forecast; }
   .events { grid-area: events; }
   .activities { grid-area: activities; }
   .bottom { grid-area: bottom; }
   .fit { overflow: hidden; }
+  /* Safari's close button is 60px by 47px, just below the status bar, so the date moves along to make room */
+  .close-button main { padding-top: env(safe-area-inset-top); }
+  .close-button .bar { min-height: clamp(47px, env(fullscreen-inset-top, 0px) - env(safe-area-inset-top), 80px); padding-left: calc(80px + 1rem - var(--gutter)); }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   html { font-size: clamp(12px, min(1.4vw, 1.87vh), 48px); }
-  main { grid-template: "now top" auto "events forecast" auto "events activities" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3.5rem; }
-  #clock { font-size: 10.5rem; }
-  .current { gap: 1rem; height: 8.6rem; }
-  .current > svg { width: 8rem; height: 8rem; margin: -0.6rem 0; }
-  .current strong { font-size: 8.5rem; }
-  .hourly { --plot: 3.5rem; }
-  .daily { margin-top: 0.5rem; }
+  main { grid-template: "bar bar" auto "now weather" auto "events forecast" auto "events activities" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3.5rem; }
+  #clock { font-size: 14rem; }
+  #clock:has(small) { font-size: 12.5rem; }
+  .long strong { font-size: 6.5rem; }
   .forecast[hidden] ~ .activities { margin-top: calc(-1 * var(--gap)); }
-  .activities li { padding: 0.25rem 0; }
+  .hourly { --plot: 3.75rem; }
+  .tip { display: none !important; }
   .bottom { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3.5rem; }
-  #coffee { grid-auto-columns: minmax(12.25rem, 1fr); }
-  #coffee button { padding-inline: 1rem 0.5rem; }
-  .amounts { font-size: 1.75rem; }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: portrait) {
   html { font-size: clamp(14px, min(2vw, 1.45vh), 48px); }
-  main { grid-template: "now top" auto "forecast forecast" auto "events activities" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 2.5rem; }
-  #clock { font-size: 9.5rem; }
-  #clock:has(small) { font-size: 8rem; }
-  .current { height: 7.8rem; }
-  main:has(#clock small) .current { height: 6.6rem; }
-  #date, .conditions { font-size: 1.5rem; }
-  .hourly { --plot: 4.5rem; }
-  .spotify { flex-direction: row; align-items: center; gap: 1.5rem; padding-top: 0.75rem; }
-  .spotify > header { display: contents; }
-  .spotify > header > div { order: 1; }
-  #spotify { flex: 1; min-width: 0; }
-  .events li { grid-template-columns: 4rem 0.6rem 1fr; }
-  .events small, .activities small { display: block; margin-left: 0; }
-  #coffee { grid-auto-columns: minmax(10.5rem, 1fr); }
-  #coffee button { padding-inline: 1rem 0.5rem; }
-  .amounts { font-size: 1.4rem; }
+  main { grid-template: "bar bar" auto "now weather" auto "forecast forecast" auto "events events" minmax(0, 1fr) "activities activities" auto "bottom bottom" auto / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 2rem; }
+  #clock { font-size: 9.9rem; }
+  #clock:has(small) { font-size: 9rem; }
+  .hourly { --plot: 4.25rem; }
+  .tomorrow > :first-child { margin-right: 0.5rem; }
+  .current { gap: 0.6rem; }
+  .current > svg { width: 5rem; height: 5rem; }
+  .current strong { font-size: 5.75rem; }
+  .long { gap: 0.5rem; }
+  .long > svg { width: 4.25rem; height: 4.25rem; }
+  .long strong { font-size: 4.25rem; }
+  .current p { font-size: 1.25rem; }
+  .conditions { font-size: 1.375rem; }
+  #coffee button { grid-template-columns: auto 1fr; column-gap: 1rem; align-items: baseline; }
+  .name { grid-column: 1 / -1; }
+  #spotify img { width: 4rem; height: 4rem; }
 }

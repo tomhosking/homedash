@@ -4,6 +4,8 @@ import { icon, iconButton } from './ui.js';
 const page = document.documentElement;
 const enter = page.requestFullscreen ?? page.webkitRequestFullscreen;
 const leave = document.exitFullscreen ?? document.webkitExitFullscreen;
+// In full screen, iPadOS draws its own close button over the top left corner. It calls itself a Mac.
+const hasCloseButton = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const isFull = () => Boolean(document.fullscreenElement ?? document.webkitFullscreenElement);
 
 export function setUpFullscreen() {
@@ -17,6 +19,7 @@ export function setUpFullscreen() {
   });
   const render = () => {
     const label = isFull() ? 'Leave full screen' : 'Full screen';
+    page.classList.toggle('close-button', isFull() && hasCloseButton);
     toggle.replaceChildren(icon(isFull() ? 'shrink' : 'expand'));
     Object.assign(toggle, { title: label, ariaLabel: label });
   };

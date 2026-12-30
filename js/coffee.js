@@ -25,7 +25,7 @@ export function renderCoffee() {
     h('button', { type: 'button', onclick: () => showRecipe(recipe) },
       h('span.name', {}, recipe.name),
       h('span.amounts', {}, `${recipe.dose} g`, h('i', {}, '→'), `${recipe.water} g`),
-      h('span.quiet', {}, [grindLabel(recipe), recipe.temp, recipe.time].filter(Boolean).join(', '))))) : [h('li.empty', {}, 'No recipes yet.')]));
+      h('span.quiet', {}, [grindLabel(recipe), recipe.temp].filter(Boolean).join(', '))))) : [h('li.empty', {}, 'No recipes yet.')]));
 }
 
 function showRecipe(recipe) {
