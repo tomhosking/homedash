@@ -1,4 +1,4 @@
-import { icon, iconButton } from './ui.js';
+import { iconButton, setIcon } from './ui.js';
 
 // Safari before 16.4 only has the prefixed names. iPhones have neither, so they get no button.
 const page = document.documentElement;
@@ -18,10 +18,8 @@ export function setUpFullscreen() {
     }
   });
   const render = () => {
-    const label = isFull() ? 'Leave full screen' : 'Full screen';
     page.classList.toggle('close-button', isFull() && hasCloseButton);
-    toggle.replaceChildren(icon(isFull() ? 'shrink' : 'expand'));
-    Object.assign(toggle, { title: label, ariaLabel: label });
+    setIcon(toggle, isFull() ? 'shrink' : 'expand', isFull() ? 'Leave full screen' : 'Full screen');
   };
   render();
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, render);

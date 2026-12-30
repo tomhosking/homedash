@@ -2,7 +2,7 @@ import { load, remove, save } from './store.js';
 
 export const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
 
-export class ServiceError extends Error {
+class ServiceError extends Error {
   constructor(status, reason, message) {
     super(message || `Request failed (${status} ${reason ?? ''})`);
     this.status = status;

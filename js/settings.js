@@ -3,8 +3,8 @@ import { chooseFont, getFontNames, resetFont } from './font.js';
 import { addVenue, getVenues, removeVenue } from './local.js';
 import { redirectUri } from './oauth.js';
 import { spotify } from './spotify.js';
-import { prefs, setPref } from './store.js';
-import { $, button, h, openDialog } from './ui.js';
+import { ADULT, prefs, setPref } from './store.js';
+import { $, button, calendarDot, h, link, openDialog } from './ui.js';
 import { detectLocation, getLocation, searchLocations, setLocation } from './weather.js';
 
 const README = 'https://github.com/tomhosking/homedash';
@@ -62,7 +62,7 @@ function displaySection(refresh) {
     choice('Theme', 'theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']], refresh),
     choice('Clock', 'clock', [['24', '24-hour'], ['12', '12-hour']], refresh),
     choice('Temperature', 'temperature', [['c', 'Celsius'], ['f', 'Fahrenheit']], refresh),
-    choice('Distance and wind', 'distance', [['km', 'km and km/h'], ['mi', 'Miles and mph']], refresh)));
+    choice('Distance and wind', 'distance', [['km', 'km, km/h'], ['mi', 'Miles, mph']], refresh)));
 }
 
 function agesSection(refresh) {
@@ -77,7 +77,7 @@ function agesSection(refresh) {
       youngest.lastChild.value = ages[0];
       oldest.lastChild.value = ages[1];
     },
-  }, Array.from({ length: 19 }, (_, age) => h('option', { value: age, selected: age === prefs().ages[index] }, age === 18 ? 'Adult' : age === 0 ? 'Under 1' : String(age)))));
+  }, Array.from({ length: ADULT + 1 }, (_, age) => h('option', { value: age, selected: age === prefs().ages[index] }, age === ADULT ? 'Adult' : age === 0 ? 'Under 1' : String(age)))));
   const youngest = select('Youngest', 0);
   const oldest = select('Oldest', 1);
   return h('section', {}, h('h3', {}, 'Things to do'), h('p.quiet', {}, 'Suggestions suit everyone in this age range. Local events may suit only some, and then show their ages.'), h('div.row.pairs', {}, youngest, oldest));
@@ -105,7 +105,7 @@ function venuesSection(refresh) {
   };
   fill();
   return h('section', {}, h('h3', {}, 'Local events'),
-    h('p.quiet', {}, 'Junior parkruns nearby are included. You can also add venues whose websites publish a calendar: ', h('a', { href: `${README}#local-events`, target: '_blank', rel: 'noopener' }, 'which ones work'), '.'),
+    h('p.quiet', {}, 'Junior parkruns nearby are included. You can also add venues whose websites publish a calendar: ', link(`${README}#local-events`, 'which ones work'), '.'),
     list, h('form.inline', { onsubmit: add }, input, h('button', { type: 'submit' }, 'Add')), status);
 }
 
@@ -139,7 +139,7 @@ function connectForm(service, { label, needs, guide, pattern, patternHint }) {
     service.signIn();
   };
   return [
-    h('p', {}, `${label} needs a ${needs} for this page. You only set it up once: `, h('a', { href: `${README}#${guide}`, target: '_blank', rel: 'noopener' }, 'follow these steps'), '. When asked for a redirect URI, use:'),
+    h('p', {}, `${label} needs a ${needs} for this page. You only set it up once: `, link(`${README}#${guide}`, 'follow these steps'), '. When asked for a redirect URI, use:'),
     h('p', {}, h('code', {}, redirectUri())),
     h('form', { onsubmit: connect }, h('label', {}, 'Client ID', idInput), secretInput && h('label', {}, 'Client secret', secretInput),
       h('footer', {}, h('button.primary', { type: 'submit' }, `Sign in with ${label}`))),
@@ -147,11 +147,9 @@ function connectForm(service, { label, needs, guide, pattern, patternHint }) {
 }
 
 function calendarRow(calendar, refresh) {
-  const dot = h('i');
-  if (calendar.colour) dot.style.background = calendar.colour;
   return h('li', {}, h('label', {},
     h('input', { type: 'checkbox', checked: calendar.on, onchange: (event) => { toggleCalendar(calendar.id, event.target.checked); refresh(); } }),
-    dot, h('span', {}, calendar.name)));
+    calendarDot(calendar.colour), h('span', {}, calendar.name)));
 }
 
 function calendarList(refresh) {
@@ -201,8 +199,8 @@ function spotifySection(refresh) {
 export function openSettings(refresh, section) {
   openDialog('Settings', locationSection(refresh), agesSection(refresh), venuesSection(refresh), displaySection(refresh), fontSection(refresh), calendarSection(refresh), spotifySection(refresh),
     h('p.quiet.credits', {}, 'Everything is stored in this browser. Forecast by ',
-      h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), '. Places © ',
-      h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap contributors'), '. Junior parkruns from ',
-      h('a', { href: 'https://www.parkrun.com/', target: '_blank', rel: 'noopener' }, 'parkrun'), '.'));
+      link('https://open-meteo.com/', 'Open-Meteo'), '. Places © ',
+      link('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors'), '. Junior parkruns from ',
+      link('https://www.parkrun.com/', 'parkrun'), '.'));
   if (section) $(section).scrollIntoView();
 }

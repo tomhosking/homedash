@@ -1,5 +1,5 @@
 import { createService } from './oauth.js';
-import { $, button, h, iconButton } from './ui.js';
+import { $, button, h, iconButton, link, setIcon, signInProblem } from './ui.js';
 
 const API = 'https://api.spotify.com/v1/me/player';
 const PLAYING_EVERY = 10e3;
@@ -18,6 +18,7 @@ let player = null;
 let note = '';
 let timer = 0;
 let openSettings = () => {};
+let drawn = '';
 
 function readPlayer(state) {
   if (!state?.item) return null;
@@ -30,7 +31,6 @@ function readPlayer(state) {
     art: (images[1] ?? images[0])?.url,
     link: item.external_urls?.spotify,
     playing: state.is_playing,
-    left: item.duration_ms - state.progress_ms,
   };
 }
 
@@ -45,9 +45,10 @@ export async function refreshSpotify() {
   let next = IDLE_EVERY;
   note = '';
   try {
-    player = readPlayer(await spotify.request(`${API}?additional_types=track,episode`));
+    const state = await spotify.request(`${API}?additional_types=track,episode`);
+    player = readPlayer(state);
     // Check again as the track ends, so the next one shows promptly.
-    if (player?.playing) next = Math.min(PLAYING_EVERY, Math.max(player.left, 0) + 1000);
+    if (player?.playing) next = Math.min(PLAYING_EVERY, Math.max(state.item.duration_ms - state.progress_ms, 0) + 1000);
   } catch (error) {
     next = Math.max(BACK_OFF, error.retryAfter || 0);
     if (error.status === 403) spotify.update({ problem: 'Spotify refused access. The account that made the Spotify app needs Premium.' });
@@ -90,32 +91,30 @@ export function renderSpotify(settings = openSettings) {
 
 function render() {
   const { problem } = spotify.state();
+  // Most checks find nothing new, and drawing again would reload the artwork.
+  const latest = JSON.stringify([spotify.isConnected(), problem, note, player]);
+  if (latest === drawn) return;
+  drawn = latest;
   const root = $('spotify');
   if (!spotify.isConnected() || problem) {
     const connect = () => (spotify.isConnected() ? spotify.signIn() : openSettings('settings-spotify'));
     $('spotify-actions').replaceChildren();
-    root.replaceChildren(problem ? h('p.problem', {}, problem) : '', button(problem ? 'Sign in again' : 'Connect Spotify', connect));
+    root.replaceChildren(problem ? signInProblem(problem, connect) : button('Connect Spotify', connect));
     return;
   }
   // The buttons are only made once, so a refresh never swallows a tap or loses focus.
   const actions = $('spotify-actions');
-  const mode = player?.playing ? 'pause' : 'play';
   if (!actions.childElementCount) {
-    actions.append(iconButton('previous', 'Previous', () => send('POST', 'previous')), iconButton(mode, '', toggle), iconButton('next', 'Next', () => send('POST', 'next')));
+    actions.append(iconButton('previous', 'Previous', () => send('POST', 'previous')), iconButton('play', 'Play', toggle), iconButton('next', 'Next', () => send('POST', 'next')));
   }
-  const middle = actions.children[1];
-  if (middle.dataset.mode !== mode) {
-    const label = player?.playing ? 'Pause' : 'Play';
-    middle.replaceChildren(...iconButton(mode, label).childNodes);
-    Object.assign(middle, { title: label, ariaLabel: label });
-    middle.dataset.mode = mode;
-  }
+  if (player?.playing) setIcon(actions.children[1], 'pause', 'Pause');
+  else setIcon(actions.children[1], 'play', 'Play');
   if (!player) {
     root.replaceChildren(h('p.empty', {}, note || 'Nothing playing.'));
     return;
   }
   root.replaceChildren(
     player.art ? h('img', { src: player.art, alt: '' }) : '',
-    h('p', {}, h('a', { href: player.link, target: '_blank', rel: 'noopener' }, player.title), h('small', {}, note || player.by)),
+    h('p', {}, link(player.link, player.title), h('small', {}, note || player.by)),
   );
 }

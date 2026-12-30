@@ -10,7 +10,7 @@ import { refreshPlaces } from './places.js';
 import { openCalendars, openSettings } from './settings.js';
 import { refreshSpotify, renderSpotify } from './spotify.js';
 import { prefs, setPref } from './store.js';
-import { $, h, icon, iconButton } from './ui.js';
+import { $, h, iconButton, setIcon } from './ui.js';
 import { getWeather, refreshWeather, renderWeather } from './weather.js';
 
 const WEATHER_EVERY = 15 * 60e3;
@@ -40,12 +40,9 @@ const themeButton = iconButton('moon', '', () => {
 
 function renderTheme() {
   const dark = isDark();
-  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
-  document.documentElement.dataset.theme = prefs().theme;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = dark ? '#0d1521' : '#f7f9fc'; });
-  if (themeButton.title === label) return;
-  themeButton.replaceChildren(icon(dark ? 'sun' : 'moon'));
-  Object.assign(themeButton, { title: label, ariaLabel: label });
+  setIcon(themeButton, dark ? 'sun' : 'moon', dark ? 'Switch to light mode' : 'Switch to dark mode');
 }
 
 function render() {
@@ -61,9 +58,14 @@ const report = (error) => console.warn(error);
 let eventsAt = 0;
 
 async function updateWeather() {
-  if (Date.now() - (getWeather()?.fetchedAt ?? 0) >= WEATHER_EVERY) await refreshWeather().catch(report);
-  render();
-  await Promise.all([refreshPlaces, refreshLocal].map((refresh) => refresh().catch(report).then(renderActivities)));
+  if (Date.now() - (getWeather()?.fetchedAt ?? 0) < WEATHER_EVERY) return;
+  await refreshWeather().catch(report);
+  renderWeather(settings);
+  renderActivities();
+}
+
+function updateNearby() {
+  for (const refresh of [refreshPlaces, refreshLocal]) refresh().then((changed) => changed && renderActivities()).catch(report);
 }
 
 async function updateEvents() {
@@ -76,7 +78,7 @@ async function updateEvents() {
 function update() {
   render();
   updateAwake();
-  updateWeather();
+  updateWeather().then(updateNearby);
   updateEvents();
 }
 
@@ -92,6 +94,7 @@ function tick() {
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 
+renderTheme();
 renderCoffee();
 $('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()));
 $('settings').append(setUpFullscreen(), setUpAwake(), themeButton, iconButton('settings', 'Settings', () => settings()));
@@ -108,5 +111,10 @@ document.addEventListener('visibilitychange', () => {
   refreshSpotify();
 });
 window.addEventListener('online', refreshAll);
-window.addEventListener('resize', render);
+// Turning or resizing the screen sends a burst of these, so draw once per frame.
+let frame = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(render);
+});
 deviceDark.addEventListener('change', renderTheme);

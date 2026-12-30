@@ -1,5 +1,5 @@
 import { load, remove, save } from './store.js';
-import { $, button, formatLocal, formatRain, formatTemp, formatWind, h, icon } from './ui.js';
+import { $, button, formatLocal, formatRain, formatTemp, formatWind, h, icon, svg } from './ui.js';
 
 const CODES = {
   0: ['Clear', 'sun', 'moon'],
@@ -42,6 +42,11 @@ export const isSnow = (hour) => [71, 73, 75, 77, 85, 86].includes(hour.code);
 
 export const getLocation = () => load('location');
 
+export function locationKey() {
+  const location = getLocation();
+  return location && `${location.lat},${location.lon}`;
+}
+
 export function setLocation(location) {
   save('location', location);
   remove('weather', 'places');
@@ -80,6 +85,7 @@ export const getWeather = () => load('weather');
 
 export async function refreshWeather() {
   const location = getLocation();
+  const key = locationKey();
   if (!location) return;
   const params = new URLSearchParams({
     latitude: location.lat,
@@ -94,8 +100,7 @@ export async function refreshWeather() {
   if (!response.ok) throw new Error(`Forecast failed (${response.status})`);
   const data = await response.json();
   // The location may have been changed while this was loading.
-  const current = getLocation();
-  if (current?.lat !== location.lat || current?.lon !== location.lon) return;
+  if (locationKey() !== key) return;
   const hours = data.hourly.time.map((time, i) => ({
     time,
     temp: data.hourly.temperature_2m[i],
@@ -139,16 +144,6 @@ const isDaytime = (hour) => hour.time.slice(11) >= '06:00' && hour.time.slice(11
 const MIN_SPAN = 6;
 // Some rain is expected, even if it's too little or too unlikely to plan around.
 const hasRain = (hour) => hour.rain >= 0.1 || isWet(hour);
-
-function svg(className, viewBox, markup) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  el.setAttribute('class', className);
-  el.setAttribute('viewBox', viewBox);
-  el.setAttribute('preserveAspectRatio', 'none');
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = markup;
-  return el;
-}
 
 // A smooth line through evenly spaced points.
 function curve(points) {
@@ -218,11 +213,11 @@ function dayChart(hours, nowIso, rems) {
     return h(`li${isPast(hour) ? '.past' : ''}`, { title: text }, h('div', {}, icon(name), h('b', {}, formatTemp(hour.temp))), h('span.wind', {}, formatWind(hour.wind)), h('span', {}, formatLocal(hour.time)));
   });
   return h('div.hourly', {},
-    svg('plot', '0 0 240 100', [
+    svg([
       '<g class="wet">', ...slots.map((hour, i) => (i >= next && hasRain(hour) ? bar(hour, i) : '')), '</g>',
       `<path class="line" d="${line}"/><rect class="fade" x="-3" y="-10" width="${past ? past + 3 : 0}" height="110"/>`,
       now < 0 ? '' : `<path class="now" d="M${past} ${between(temps.map(height), now, minutes).toFixed(1)}h0"/>`,
-    ].join('')),
+    ].join(''), { class: 'plot', viewBox: '0 0 240 100', preserveAspectRatio: 'none' }),
     placeLabels(wetSpells(slots, next), slots.length, rems),
     h('ul', { ariaLabel: 'Today' }, ticks));
 }
@@ -235,14 +230,15 @@ function between(ys, i, part) {
   return rest ** 3 * y1 + 3 * rest ** 2 * part * (y1 + (y2 - y0) / 6) + 3 * rest * part ** 2 * (y2 - (y3 - y1) / 6) + part ** 3 * y2;
 }
 
-// The codes run roughly from fair to foul, so the highest one sums up the day. The rain and wind are for waking hours too.
+// The codes run roughly from fair to foul, so the highest one sums up the day. Codes and rain describe the hour that follows,
+// so the last time is left out of those.
 function tomorrowSummary(hours, { max, min }) {
-  const { text, icon: name } = describe(Math.max(...hours.map((hour) => hour.code)));
-  const rain = hours.reduce((sum, hour) => sum + hour.rain, 0);
+  const slots = hours.slice(0, -1);
+  const { text, icon: name } = describe(Math.max(...slots.map((hour) => hour.code)));
+  const rain = slots.reduce((sum, hour) => sum + hour.rain, 0);
   const wind = Math.max(...hours.map((hour) => hour.wind));
   return h('p.tomorrow', { title: text }, h('span', {}, 'Tomorrow'), icon(name), h('b', {}, formatTemp(max)), h('span.quiet', {}, formatTemp(min)), h('span.text', {}, text),
-    h('span.measure', { title: 'Rain or snow' }, icon('drop'), formatRain(rain)),
-    h('span.measure', { title: 'Strongest wind' }, icon('wind'), formatWind(wind)));
+    h('span.measures', {}, h('span', { title: 'Rain or snow' }, icon('drop'), formatRain(rain)), h('span', { title: 'Strongest wind' }, icon('wind'), formatWind(wind))));
 }
 
 // When the rain starts today, or when it stops for long enough to be worth going out.

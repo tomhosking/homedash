@@ -1,7 +1,7 @@
-import { prefs } from './store.js';
+import { ADULT, prefs } from './store.js';
 import { getLocalEvents } from './local.js';
 import { getPlaces } from './places.js';
-import { $, formatDistance, formatLocal, h, iconButton } from './ui.js';
+import { $, formatDistance, formatLocal, h, iconButton, link } from './ui.js';
 import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
 const MINUTES_EACH = 2;
@@ -15,7 +15,6 @@ const EVENTS = 3;
 // out     outdoors, so only offered when the weather allows
 // months  northern-hemisphere months, shifted by six in the south; in-season ideas are favoured
 // min/max temperature range in °C, clear/snow/dark/drizzle conditions, from/until hours of the day
-const ADULT = 18;
 const IDEAS = [
   { kind: 'playground', ages: [1, 11], out: true, text: 'Go to the playground', min: 1 },
   { kind: 'park', ages: [2, 8], out: true, text: 'Put wellies on and jump in puddles', drizzle: true, min: 4 },
@@ -109,6 +108,8 @@ const IDEAS = [
   { name: 'Plan a summer trip', ages: [14, ADULT], text: 'Something to look forward to', months: [1, 2, 3] },
 ];
 
+const kindOf = (idea) => idea.kind ?? idea.name;
+
 // Free to turn up at, so attractions come before them.
 const OPEN_SPACES = ['park', 'peak', 'beach', 'reserve', 'garden', 'playground'];
 const FAVOURITES = ['zoo', 'aquarium', 'attraction', 'museum', 'swimming', 'softplay'];
@@ -119,9 +120,8 @@ function suitsPlace(name, [youngest]) {
   return youngest < 3 || !/baby|toddler/i.test(name);
 }
 
-
 // Sums up the rest of a day at the chosen place, from the time given.
-export function readSky(weather, nowIso) {
+function readSky(weather, nowIso) {
   const today = weather.days.find((day) => day.date === nowIso.slice(0, 10));
   const rest = weather.hours.filter((hour) => hour.time.slice(0, 13) >= nowIso.slice(0, 13) && hour.time.startsWith(today?.date));
   if (!today || !rest.length) return null;
@@ -145,8 +145,6 @@ export function readSky(weather, nowIso) {
     hour: Number(nowIso.slice(11, 13)),
     nowIso,
     dark,
-    window,
-    dry,
     sunset: today.sunset,
     temp: Math.max(...usable.map((hour) => hour.temp)),
     windy: wind >= 18 && wind <= 38,
@@ -166,11 +164,12 @@ const average = (values) => values.reduce((sum, value) => sum + value, 0) / valu
 
 // Ideas for the same kind of place split the ages between them. The youngest decides the wording, and
 // older ones can come along if any idea for that place suits them.
-const oldestFor = (idea) => Math.max(...IDEAS.filter((other) => other === idea || (idea.kind && other.kind === idea.kind)).map((other) => other.ages?.[1] ?? ADULT));
+const OLDEST = new Map();
+for (const idea of IDEAS) OLDEST.set(kindOf(idea), Math.max(OLDEST.get(kindOf(idea)) ?? 0, idea.ages?.[1] ?? ADULT));
 
 function suits(idea, sky, { month, calendarMonth, tropical, ages: [youngest, oldest] }) {
   const [from, to] = idea.ages ?? [0, ADULT];
-  if (youngest < from || youngest > to || oldest > oldestFor(idea)) return false;
+  if (youngest < from || youngest > to || oldest > OLDEST.get(kindOf(idea))) return false;
   // Holidays fall on the same date everywhere; everything else follows the season.
   if (idea.months && !idea.months.includes(idea.hemisphere === 'both' ? calendarMonth : month)) return false;
   if (idea.temperate && tropical) return false;
@@ -219,7 +218,6 @@ function rank({ sky, places, lat, round, ages }) {
     return place ? [{ ...idea, text, name: place.name, km: place.km }] : [];
   });
 
-  const kindOf = (idea) => idea.kind ?? idea.name;
   const inSeason = (idea) => (idea.months || idea.snow || idea.dark ? 2 : 1);
   const kinds = new Map();
   for (const idea of weighted(seed, options, inSeason)) if (!kinds.has(kindOf(idea))) kinds.set(kindOf(idea), idea);
@@ -242,7 +240,7 @@ function pickLocal(ideas, round) {
 
 // Places first. Once it's too late to go to many of them today, tomorrow's join in. Ideas that aren't tied to a place are
 // only there to make up the numbers.
-export function suggest({ tomorrow, ...context }) {
+function suggest({ tomorrow, ...context }) {
   const ideas = rank(context);
   const today = pickLocal(ideas, context.round);
   const kinds = new Set(today.map((idea) => idea.kind));
@@ -266,11 +264,11 @@ function eventView(event, [youngest, oldest]) {
   const day = event.today ? 'Today' : event.tomorrow ? 'Tomorrow' : new Date(`${event.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
   const place = event.place || (event.url && new URL(event.url).host.replace(/^www\./, ''));
   const [from, to] = event.ages ?? [0, ADULT];
-  const ages = (from > youngest || to < oldest) && `ages ${to === ADULT ? `${from}+` : `${from}–${to}`}`;
+  const ages = (from > youngest || to < oldest) && `ages\u00a0${to === ADULT ? `${from}+` : `${from}–${to}`}`;
   const rest = [event.km !== undefined && formatDistance(event.km), ages].filter(Boolean);
   return view(event.title,
     h('b.when', {}, event.time ? `${day} ${formatLocal(event.time)}` : day), place && ', ',
-    place && (event.url ? h('a', { href: event.url, target: '_blank', rel: 'noopener' }, place) : place),
+    place && (event.url ? link(event.url, place) : place),
     ...rest.map((text) => `, ${text}`));
 }
 
@@ -278,7 +276,7 @@ function eventView(event, [youngest, oldest]) {
 function ideaView(idea, city) {
   const map = () => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`;
   return idea.kind
-    ? view(idea.text, idea.tomorrow && h('b.when', {}, 'Tomorrow'), idea.tomorrow && ', ', h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`)
+    ? view(idea.text, idea.tomorrow && h('b.when', {}, 'Tomorrow'), idea.tomorrow && ', ', link(map(), idea.name), `, ${formatDistance(idea.km)}`)
     : view(idea.name, idea.text);
 }
 

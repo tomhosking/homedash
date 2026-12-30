@@ -1,16 +1,14 @@
-import { distanceKm } from './places.js';
-import { load, save } from './store.js';
-import { getLocation, getWeather, isWet, localNow } from './weather.js';
+import { attempt, distanceKm } from './places.js';
+import { ADULT, load, save } from './store.js';
+import { getLocation, getWeather, isWet, localNow, locationKey } from './weather.js';
 
 const DAYS_AHEAD = 7;
 const HOUR = 3600e3;
-const RETRY_AFTER = 30 * 60e3;
 const PARKRUN = 'https://images.parkrun.com/events.json';
 const PARKRUN_JUNIOR = 2;
 const PARKRUN_KM = 10;
 // Junior parkruns start at 09:30 on Sundays in the UK and Ireland. Other countries set their own times.
 const PARKRUN_SITES = { 97: 'www.parkrun.org.uk', 42: 'www.parkrun.ie' };
-const ADULT = 18;
 
 const CHILDREN = /\b(famil(y|ies)|child(ren)?|kids?|toddlers?|bab(y|ies)|juniors?|storytime|story time|bookbug|rhyme ?time|puppets?|half[- ]term|easter egg|santa)\b/i;
 const NOT_CHILDREN = /\b(adults? only|for adults|over[- ]18s?|18\+|dementia|wedding|webinar|online)\b/i;
@@ -25,7 +23,7 @@ export const removeVenue = (host) => save('venues', getVenues().filter((venue) =
 
 const plain = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
 
-export function readAges(text) {
+function readAges(text) {
   const range = text.match(/\bage[sd]?:?\s*\(?(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i) ?? text.match(/\b(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})[\s-]*(?:years?|yrs?)\b/i);
   if (range) return [Number(range[1]), Math.min(Number(range[2]), ADULT)];
   const from = text.match(/\bage[sd]?:?\s*(\d{1,2})\s*(?:\+|and (?:over|up|above))/i) ?? text.match(/(?<![£$€\d.])\b(\d{1,2})(?:\+|\s*(?:years|yrs) and (?:over|up|above))/i);
@@ -71,8 +69,6 @@ export async function addVenue(address) {
   save('venues', [...getVenues().filter((known) => ![host, other].includes(known.host)), venue]);
 }
 
-const parkrunKey = ({ lat, lon }) => `${lat},${lon}`;
-
 // The whole list is downloaded and searched here, so parkrun never learns the location.
 async function fetchParkruns(location) {
   const response = await fetch(PARKRUN);
@@ -88,37 +84,32 @@ async function fetchParkruns(location) {
     .filter(({ km }) => km <= PARKRUN_KM);
 }
 
-const attempts = new Map();
-
-async function attempt(key, task) {
-  if (Date.now() - (attempts.get(key) ?? 0) < RETRY_AFTER) return;
-  attempts.set(key, Date.now());
-  await task();
-}
-
 export async function refreshLocal() {
   const location = getLocation();
-  if (!location) return;
-  const key = parkrunKey(location);
+  if (!location) return false;
+  const key = locationKey();
   const cached = load('parkruns');
   const tasks = getVenues().filter((venue) => Date.now() - venue.fetchedAt > 12 * HOUR).map(({ host }) => attempt(host, async () => {
     const venue = await fetchVenue(host);
     save('venues', getVenues().map((known) => (known.host === host ? venue : known)));
+    return true;
   }));
   if (cached?.key !== key || Date.now() - cached.fetchedAt > 7 * 24 * HOUR) {
     tasks.push(attempt(`parkrun|${key}`, async () => {
       const items = await fetchParkruns(location);
-      if (parkrunKey(getLocation()) === key) save('parkruns', { key, fetchedAt: Date.now(), items });
+      if (locationKey() !== key) return false;
+      save('parkruns', { key, fetchedAt: Date.now(), items });
+      return true;
     }));
   }
-  const failed = (await Promise.allSettled(tasks)).find((result) => result.status === 'rejected');
-  if (failed) throw failed.reason;
+  const results = await Promise.allSettled(tasks);
+  results.filter((result) => result.status === 'rejected').forEach((result) => console.warn(result.reason));
+  return results.some((result) => result.value);
 }
 
 function parkruns(today) {
   const cached = load('parkruns');
-  const location = getLocation();
-  if (!cached || !location || cached.key !== parkrunKey(location)) return [];
+  if (!cached || cached.key !== locationKey()) return [];
   const sunday = addDays(today, (7 - weekday(today)) % 7);
   return [sunday, addDays(sunday, 7)].flatMap((date) => cached.items.map((item) => (
     { ...item, title: 'Junior parkrun', start: `${date}T09:30`, end: `${date}T10:15`, ages: [4, 14], children: true, out: true })));

@@ -1,5 +1,5 @@
 import { load, save } from './store.js';
-import { $, button, closeDialog, h, openDialog } from './ui.js';
+import { $, button, closeDialog, h, icon, openDialog } from './ui.js';
 
 const STARTERS = [
   {
@@ -25,7 +25,7 @@ export function renderCoffee() {
     h('button', { type: 'button', onclick: () => showRecipe(recipe) },
       h('span.name', {}, recipe.name),
       recipe.grind && h('span.grind', {}, grindLabel(recipe)),
-      h('span.quiet', {}, `${recipe.dose} g`, h('i', {}, '→'), `${recipe.water} g`, recipe.temp && `, ${recipe.temp}`)))) : [h('li.empty', {}, 'No recipes yet.')]));
+      h('span.quiet', {}, `${recipe.dose} g `, icon('arrow'), ` ${recipe.water} g`, recipe.temp && `, ${recipe.temp}`)))) : [h('li.empty', {}, 'No recipes yet.')]));
 }
 
 function showRecipe(recipe) {
@@ -60,7 +60,7 @@ export function editRecipe(recipe) {
 
   const form = h('form', { onsubmit: submit },
     field('Name', 'name', { required: true, placeholder: 'Sunday V60' }),
-    h('div.row', {}, field('Coffee (g)', 'dose', amount), field('Water, or espresso in the cup (g)', 'water', amount)),
+    h('div.row', {}, field('Coffee (g)', 'dose', amount), field('Water (g)', 'water', amount)),
     h('div.row', {}, field('Grind', 'grind', { placeholder: '65' }), field('Temperature', 'temp', { placeholder: '88°C' }), field('Time', 'time', { placeholder: '3:00' })),
     h('label', {}, 'Steps, one per line', h('textarea', { name: 'steps', rows: 6, value: recipe?.steps ?? '' })),
     h('footer', {}, h('button.primary', { type: 'submit' }, 'Save recipe'), recipe && button('Delete', remove)));

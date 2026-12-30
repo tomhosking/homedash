@@ -1,5 +1,5 @@
 import { prefs, setPref } from './store.js';
-import { $, icon, iconButton } from './ui.js';
+import { $, iconButton, setIcon } from './ui.js';
 
 // Before iPadOS 18.4, Home Screen apps are given a wake lock that does nothing (webkit.org/b/254545).
 // Nothing reports that directly, but the Cookie Store API arrived in the same release as the fix.
@@ -69,12 +69,8 @@ const awakeButton = iconButton('awakeOff', '', async () => {
 
 function renderAwake() {
   const awake = isAwake();
-  const label = awake ? 'Screen stays on. Tap to let it sleep' : 'Keep the screen on';
-  if (awakeButton.title !== label) {
-    awakeButton.replaceChildren(icon(awake ? 'awake' : 'awakeOff'));
-    Object.assign(awakeButton, { title: label, ariaLabel: label });
-    awakeButton.classList.toggle('on', awake);
-  }
+  setIcon(awakeButton, awake ? 'awake' : 'awakeOff', awake ? 'Screen stays on. Tap to let it sleep' : 'Keep the screen on');
+  awakeButton.classList.toggle('on', awake);
   const hint = $('awake-hint');
   hint.hidden = awake || !prefs().awake;
   hint.textContent = failed ? 'Couldn’t keep the screen on. Set Auto-Lock to Never in the Settings app.' : 'Tap to keep the screen on';

@@ -1,5 +1,5 @@
 import { load, save } from './store.js';
-import { getLocation } from './weather.js';
+import { getLocation, locationKey } from './weather.js';
 
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const MAX_AGE = 30 * 86400e3;
@@ -102,27 +102,34 @@ function tidy(elements, lat, lon) {
 
 export const getPlaces = () => load('places')?.items ?? [];
 
-// The version changes when new kinds of place are added, so saved lists are fetched again.
-const cacheKey = ({ lat, lon }) => `${lat},${lon},v3`;
+// Runs a lookup unless it is already running or failed a short while ago. Lookups say whether they saved anything new.
+const attempts = new Map();
 
-let lastAttempt = 0;
-let attemptedFor = '';
+export async function attempt(key, lookup) {
+  if (Date.now() - (attempts.get(key) ?? 0) < RETRY_AFTER) return false;
+  attempts.set(key, Date.now());
+  const changed = await lookup();
+  attempts.delete(key);
+  return changed;
+}
+
+// The version changes when new kinds of place are added, so saved lists are fetched again.
+const cacheKey = () => `${locationKey()},v3`;
 
 export async function refreshPlaces() {
   const location = getLocation();
-  if (!location) return;
-  const key = cacheKey(location);
+  if (!location) return false;
+  const key = cacheKey();
   const cached = load('places');
-  if (cached?.key === key && Date.now() - cached.fetchedAt < MAX_AGE) return;
-  if (attemptedFor === key && Date.now() - lastAttempt < RETRY_AFTER) return;
-  lastAttempt = Date.now();
-  attemptedFor = key;
-  let items = [];
-  for (const radius of RADII) {
-    items = await fetchPlaces(location, radius);
-    if (items.length >= ENOUGH) break;
-  }
-  const current = getLocation();
-  if (!current || cacheKey(current) !== key) return;
-  save('places', { key, fetchedAt: Date.now(), items });
+  if (cached?.key === key && Date.now() - cached.fetchedAt < MAX_AGE) return false;
+  return attempt(`places|${key}`, async () => {
+    let items = [];
+    for (const radius of RADII) {
+      items = await fetchPlaces(location, radius);
+      if (items.length >= ENOUGH) break;
+    }
+    if (cacheKey() !== key) return false;
+    save('places', { key, fetchedAt: Date.now(), items });
+    return true;
+  });
 }

@@ -1,6 +1,6 @@
 import { createService } from './oauth.js';
 import { load, remove, save } from './store.js';
-import { $, button, fit, formatDate, h, iconButton } from './ui.js';
+import { $, button, calendarDot, fit, formatDate, h, iconButton, signInProblem } from './ui.js';
 
 const API = 'https://www.googleapis.com/calendar/v3';
 const DAYS_AHEAD = 7;
@@ -112,10 +112,8 @@ function dayLabel(date) {
 function eventRow(event, day) {
   const ongoing = !event.allDay && event.start <= Date.now();
   const when = event.allDay ? 'All day' : ongoing ? 'Now' : formatDate(new Date(event.start));
-  const dot = h('i');
-  if (event.colour) dot.style.background = event.colour;
   return h(`li${ongoing ? '.ongoing' : ''}`, { 'data-row': 'event' },
-    h('span.quiet', {}, day), h('span.when', {}, when), dot,
+    h('span.quiet', {}, day), h('span.when', {}, when), calendarDot(event.colour),
     h('span.what', {}, event.title, ongoing && h('small', {}, `until ${formatDate(new Date(event.end))}`)));
 }
 
@@ -147,9 +145,7 @@ export function renderEvents(openSettings, openCalendars) {
   const root = $('events');
   const { problem } = google.state();
   const connect = () => (google.isConnected() ? google.signIn() : openSettings('settings-google'));
-  $('events-actions').replaceChildren(...(google.isConnected()
-    ? [problem && button('Sign in again', connect), iconButton('calendar', 'Choose calendars', openCalendars)].filter(Boolean)
-    : []));
+  $('events-actions').replaceChildren(google.isConnected() ? iconButton('calendar', 'Choose calendars', openCalendars) : '');
 
   if (!google.isConnected()) {
     root.replaceChildren(h('p.empty', {}, problem ?? 'Your Google Calendar events for the next week will show here.'), button('Connect Google Calendar', connect));
@@ -170,6 +166,6 @@ export function renderEvents(openSettings, openCalendars) {
   // Only the first event of each day names it.
   const rows = rest.map((event, i) => eventRow(event, i && dayOf(rest[i - 1]) === dayOf(event) ? '' : label(dayOf(event))));
   const empty = load('events') ? 'Nothing in the next week.' : 'Loading your events…';
-  root.replaceChildren(...[problem && h('p.problem', {}, problem), next && nextEvent(next), rows.length ? h('ul', {}, rows) : !problem && !next && h('p.empty', {}, empty)].filter(Boolean));
+  root.replaceChildren(...[problem && signInProblem(problem, connect), next && nextEvent(next), rows.length ? h('ul', {}, rows) : !problem && !next && h('p.empty', {}, empty)].filter(Boolean));
   fit(root);
 }
