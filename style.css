@@ -74,6 +74,8 @@ button.primary { background: var(--blue); border-color: var(--blue); color: var(
 button.primary:hover { opacity: 0.85; }
 button.icon { display: grid; place-items: center; width: max(2.75rem, 44px); height: max(2.75rem, 44px); padding: 0; border: 0; color: var(--quiet); }
 button.icon:hover { color: var(--ink); background: none; }
+button.icon.on { color: var(--red); }
+video.awake { position: fixed; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 button.icon svg { width: 1.375rem; height: 1.375rem; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -94,7 +96,7 @@ main > section, .top, .bottom, .bottom > section { min-width: 0; min-height: 0; 
 
 .top { position: relative; }
 #settings { position: absolute; top: -0.7rem; right: -0.7rem; z-index: 1; display: flex; }
-#weather > .empty { padding-right: 5rem; }
+#weather > .empty { padding-right: 9.5rem; }
 .current { display: flex; align-items: flex-end; gap: 0.75rem; }
 .current > svg { width: 5rem; height: 5rem; flex: none; stroke-width: 1.1; margin: -0.4rem 0; }
 .current strong { font-size: 6rem; line-height: 0.82; letter-spacing: -0.04em; }
@@ -227,6 +229,8 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
 @media (max-width: 599px) {
   :root { --gap: 1.5rem; }
   dialog { padding: 1rem 1.25rem 1.5rem; }
+  #weather { padding-top: 2.25rem; }
+  #weather > .empty { padding-right: 0; }
   .daily li { grid-template: "name name" 1.4rem "icon icon" 2.2rem "bar max" 1.5rem "bar min" 1.4rem / auto auto; justify-content: center; }
   .daily li > span:first-child, .daily svg { justify-self: center; }
 }

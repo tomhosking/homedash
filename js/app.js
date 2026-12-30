@@ -1,5 +1,5 @@
 import { renderActivities } from './activities.js';
-import { updateAwake } from './awake.js';
+import { setUpAwake, updateAwake } from './awake.js';
 import { refreshEvents, renderEvents } from './calendar.js';
 import { editRecipe, renderCoffee } from './coffee.js';
 import { applyFont } from './font.js';
@@ -93,7 +93,7 @@ function tick() {
 
 renderCoffee();
 $('coffee-actions').append(iconButton('plus', 'Add a recipe', () => editRecipe()));
-$('settings').append(themeButton, iconButton('settings', 'Settings', () => settings()));
+$('settings').append(setUpAwake(), themeButton, iconButton('settings', 'Settings', () => settings()));
 await finishSignIn();
 renderSpotify(settings);
 refreshSpotify();
@@ -106,7 +106,6 @@ document.addEventListener('visibilitychange', () => {
   update();
   refreshSpotify();
 });
-document.addEventListener('click', updateAwake);
 window.addEventListener('online', refreshAll);
 window.addEventListener('resize', render);
 deviceDark.addEventListener('change', renderTheme);

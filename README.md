@@ -14,9 +14,11 @@ It is a static page with no build step, server or accounts. Settings, recipes, c
 
 ### Keeping the screen on
 
-**Keep the screen awake** in settings is on to begin with. Safari needs one tap each time the page loads before it allows this, and homedash shows a reminder until then. It needs iPadOS 18.4 or later in the Home Screen app, or 16.4 or later in Safari.
+The screen button in the top right corner keeps the screen on, and is red while it does. It is on to begin with, but Safari needs one tap each time the page loads before it allows this, so homedash shows a reminder until then.
 
-On an older iPad, or one that is always on the wall, use the iPad's own setting instead: **Settings** > **Display & Brightness** > **Auto-Lock** > **Never**.
+homedash uses the browser's wake lock. Where that is missing, refused or broken (Home Screen apps before iPadOS 18.4), it plays a tiny silent video instead.
+
+If the iPad still sleeps, or is always on the wall, use its own setting: **Settings** > **Display & Brightness** > **Auto-Lock** > **Never**.
 
 ## Connect Google Calendar
 

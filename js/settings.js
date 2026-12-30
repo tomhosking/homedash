@@ -1,4 +1,3 @@
-import { canStayAwake } from './awake.js';
 import { disconnectGoogle, fetchCalendars, getCalendars, google, toggleCalendar } from './calendar.js';
 import { chooseFont, getFontNames, resetFont } from './font.js';
 import { redirectUri } from './oauth.js';
@@ -62,13 +61,7 @@ function displaySection(refresh) {
     choice('Theme', 'theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']], refresh),
     choice('Clock', 'clock', [['24', '24-hour'], ['12', '12-hour']], refresh),
     choice('Temperature', 'temperature', [['c', 'Celsius'], ['f', 'Fahrenheit']], refresh),
-    choice('Distance', 'distance', [['km', 'Kilometres'], ['mi', 'Miles']], refresh)),
-  h('ul.checks', {}, h('li', {}, h('label', {},
-    h('input', { type: 'checkbox', checked: prefs().awake && canStayAwake(), disabled: !canStayAwake(), onchange: (event) => { setPref('awake', event.target.checked); refresh(); } }),
-    'Keep the screen awake'))),
-  h('p.quiet', {}, canStayAwake()
-    ? 'Works while homedash is open and on screen. The device can still sleep in Low Power Mode.'
-    : 'This browser can’t keep the screen awake. On an iPad, set Auto-Lock to Never in the Settings app instead.'));
+    choice('Distance', 'distance', [['km', 'Kilometres'], ['mi', 'Miles']], refresh)));
 }
 
 function agesSection(refresh) {
