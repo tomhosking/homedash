@@ -118,6 +118,30 @@ function eventRow(event) {
     h('span.what', {}, event.title, ongoing ? h('small', {}, `until ${formatDate(new Date(event.end))}`) : event.place && h('small', {}, event.place)));
 }
 
+// The one to show large: whatever is on now, unless it lasts most of the day, or else the next to start within a day.
+function pickNext(events) {
+  const now = Date.now();
+  const timed = events.filter((event) => !event.allDay).sort((a, b) => a.start - b.start);
+  return timed.findLast((event) => event.start <= now && event.end - event.start <= 4 * 3600e3)
+    ?? timed.find((event) => event.start > now && event.start - now < 24 * 3600e3);
+}
+
+function countdown(start) {
+  const minutes = Math.ceil((start - Date.now()) / 60e3);
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return `in ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+}
+
+function nextEvent(event) {
+  const start = new Date(event.start);
+  const ongoing = event.start <= Date.now();
+  const isToday = start.toDateString() === new Date().toDateString();
+  const when = ongoing ? 'Now' : isToday ? formatDate(start) : `${dayLabel(start)} ${formatDate(start)}`;
+  const detail = [ongoing ? `until ${formatDate(new Date(event.end))}` : isToday && countdown(event.start), event.place].filter(Boolean).join(', ');
+  return h(`div.next${ongoing ? '.ongoing' : ''}`, {}, h('p.title', {}, event.title), h('p', {}, h('b.when', {}, when), ' ', h('span.quiet', {}, detail)));
+}
+
 export function renderEvents(openSettings, openCalendars) {
   const root = $('events');
   const { problem } = google.state();
@@ -138,7 +162,9 @@ export function renderEvents(openSettings, openCalendars) {
 
   const midnight = new Date().setHours(0, 0, 0, 0);
   const days = new Map();
-  for (const event of shownEvents()) {
+  const shown = shownEvents();
+  const next = pickNext(shown);
+  for (const event of shown.filter((item) => item !== next)) {
     const day = new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
     days.set(day, [...(days.get(day) ?? []), event]);
   }
@@ -147,6 +173,6 @@ export function renderEvents(openSettings, openCalendars) {
     h('ul', {}, events.map(eventRow)),
   ]);
   const empty = load('events') ? 'Nothing in the next week.' : 'Loading your events…';
-  root.replaceChildren(...[problem && h('p.problem', {}, problem), ...(groups.length ? groups.flat() : [!problem && h('p.empty', {}, empty)])].filter(Boolean));
+  root.replaceChildren(...[problem && h('p.problem', {}, problem), next && nextEvent(next), ...(groups.length ? groups.flat() : [!problem && !next && h('p.empty', {}, empty)])].filter(Boolean));
   fit(root);
 }

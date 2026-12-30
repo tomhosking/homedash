@@ -157,19 +157,19 @@ const average = (values) => values.reduce((sum, value) => sum + value, 0) / valu
 
 function summary(sky) {
   if (sky.dark) {
-    if (sky.clearNight) return 'Clear tonight.';
-    return sky.nowIso < sky.sunset ? `Dark by ${formatLocal(sky.sunset)}, so indoor ideas.` : 'It’s dark out, so indoor ideas.';
+    if (sky.clearNight) return 'Clear tonight';
+    return sky.nowIso < sky.sunset ? `Dark by ${formatLocal(sky.sunset)}` : 'Dark out';
   }
-  if (sky.thunder) return 'Thunderstorms about, so stay inside.';
-  if (sky.gale) return 'Very windy, so better indoors.';
-  if (sky.bitter) return 'Bitterly cold, so better indoors.';
-  if (!sky.outdoors) return sky.snow ? 'Snow for most of the day.' : 'Wet for the rest of the day, so better indoors.';
-  if (sky.dry.length === sky.window.length) return 'Dry until dark, so get outside.';
+  if (sky.thunder) return 'Thunderstorms about';
+  if (sky.gale) return 'Very windy';
+  if (sky.bitter) return 'Bitterly cold';
+  if (!sky.outdoors) return sky.snow ? 'Snow for most of the day' : 'Wet until dark';
+  if (sky.dry.length === sky.window.length) return 'Dry until dark';
   const [first, last] = [sky.dry[0], sky.dry.at(-1)];
   const end = `${last.time.slice(0, 11)}${String(Number(last.time.slice(11, 13)) + 1).padStart(2, '0')}:00`;
-  if (first === sky.window[0]) return `Dry until ${formatLocal(end)}, so go out soon.`;
-  if (last === sky.window.at(-1)) return `Dry from ${formatLocal(first.time)}.`;
-  return `Best outside between ${formatLocal(first.time)} and ${formatLocal(end)}.`;
+  if (first === sky.window[0]) return `Dry until ${formatLocal(end)}`;
+  if (last === sky.window.at(-1)) return `Dry from ${formatLocal(first.time)}`;
+  return `Dry from ${formatLocal(first.time)} to ${formatLocal(end)}`;
 }
 
 // Ideas for the same kind of place split the ages between them. The youngest decides the wording, and
@@ -235,12 +235,13 @@ export function suggest({ sky, places, lat, seed, ages }) {
   return [...outdoor.slice(0, wanted), ...indoor.slice(0, SHOWN - wanted)];
 }
 
-function row(idea, city) {
-  const details = [idea.text, idea.km !== undefined && formatDistance(idea.km)].filter(Boolean).join(', ');
-  const name = idea.kind
-    ? h('a', { href: `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`, target: '_blank', rel: 'noopener' }, idea.name)
-    : idea.name;
-  return h('li', { 'data-row': 'idea' }, h('span.what', {}, name, h('small', {}, details)), h('span.quiet', {}, idea.out ? 'Outdoors' : 'Indoors'));
+// What to do comes first, then where or how.
+function row(idea, city, mixed) {
+  const map = () => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`;
+  const [title, ...details] = idea.kind
+    ? [idea.text, h('a', { href: map(), target: '_blank', rel: 'noopener' }, idea.name), `, ${formatDistance(idea.km)}`]
+    : [idea.name, idea.text];
+  return h('li', { 'data-row': 'idea' }, h('span.what', {}, title, ' ', h('small', {}, details)), mixed && idea.out && h('span.quiet', {}, 'Outdoors'));
 }
 
 export function renderActivities() {
@@ -250,6 +251,7 @@ export function renderActivities() {
   const nowIso = weather && localNow(weather.timezone);
   const sky = weather && readSky(weather, nowIso);
   $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show different ideas', shuffle)] : []));
+  $('activities-why').textContent = location && sky ? summary(sky) : '';
   if (!location || !sky) {
     root.replaceChildren(h('p.empty', {}, location ? 'Waiting for today’s forecast…' : 'Ideas for today, picked for the season, the weather and what’s nearby.'));
     return;
@@ -258,7 +260,8 @@ export function renderActivities() {
   const shuffled = load('shuffle');
   const seed = `${today}|${shuffled?.date === today ? shuffled.count : 0}`;
   const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages: prefs().ages });
-  root.replaceChildren(h('p.quiet', {}, summary(sky)), h('ul', {}, ideas.map((idea) => row(idea, location.name))));
+  const mixed = ideas.some((idea) => idea.out) && ideas.some((idea) => !idea.out);
+  root.replaceChildren(h('ul', {}, ideas.map((idea) => row(idea, location.name, mixed))));
   fit(root);
 }
 

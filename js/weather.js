@@ -188,12 +188,12 @@ function hourlyChart(hours) {
     h('ul', { ariaLabel: 'Next 24 hours' }, ticks));
 }
 
-function dailyRanges(days, todayDate) {
+function dailyRanges(days) {
   const top = Math.max(...days.map((day) => day.max));
   const span = Math.max(top - Math.min(...days.map((day) => day.min)), MIN_SPAN);
   return h('ul.daily', { ariaLabel: 'Next days' }, days.map((day) => {
     const { text, icon: name } = describe(day.code);
-    const weekday = day.date === todayDate ? 'Today' : new Date(`${day.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
+    const weekday = new Date(`${day.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
     const bar = h('i');
     bar.style.top = `${((top - day.max) / span) * 100}%`;
     bar.style.height = `${((day.max - day.min) / span) * 100}%`;
@@ -203,6 +203,7 @@ function dailyRanges(days, todayDate) {
 
 export function renderWeather(openSettings) {
   const root = $('weather');
+  $('forecast').hidden = true;
   const location = getLocation();
   if (!location) {
     root.replaceChildren(h('p.empty', {}, 'Choose a location to see the forecast and nearby things to do.'), button('Set location', () => openSettings()));
@@ -216,18 +217,22 @@ export function renderWeather(openSettings) {
 
   const nowIso = localNow(weather.timezone);
   const todayDate = nowIso.slice(0, 10);
+  const today = weather.days.find((day) => day.date === todayDate);
   const hours = weather.hours.filter((hour) => hour.time.slice(0, 13) >= nowIso.slice(0, 13)).slice(0, CHART_HOURS + 1);
-  const days = weather.days.filter((day) => day.date >= todayDate);
+  const days = weather.days.filter((day) => day.date > todayDate).slice(0, 5);
   const current = describe(weather.now.code, weather.now.day);
   const stale = Date.now() - weather.fetchedAt > 2 * 3600e3;
 
+  const updated = new Date(weather.fetchedAt).toLocaleString(navigator.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+
   root.replaceChildren(
     h('div.current', {}, icon(current.icon), h('strong', {}, formatTemp(weather.now.temp)),
-      h('div', {},
-        h('p', {}, current.text),
-        h('p.quiet', {}, `Feels like ${formatTemp(weather.now.feels)}`),
-        h('p.quiet', {}, stale ? `${location.name}, last updated ${new Date(weather.fetchedAt).toLocaleString(navigator.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : location.name))),
-    ...(hours.length > 1 ? [hourlyChart(hours)] : []),
-    ...(days.length ? [dailyRanges(days, todayDate)] : []),
+      today && h('p.quiet', {}, h('span', {}, `High ${formatTemp(today.max)}`), h('span', {}, `Low ${formatTemp(today.min)}`))),
+    h('p.conditions', {}, current.text, ' ', h('span.quiet', {}, stale ? `last updated ${updated}` : `feels like ${formatTemp(weather.now.feels)}`)),
   );
+  $('forecast').replaceChildren(
+    ...(hours.length > 1 ? [hourlyChart(hours)] : []),
+    ...(days.length ? [dailyRanges(days)] : []),
+  );
+  $('forecast').hidden = !$('forecast').childElementCount;
 }
