@@ -3,12 +3,12 @@ import { $, button, closeDialog, h, openDialog } from './ui.js';
 
 const STARTERS = [
   {
-    id: 'v60', name: 'V60', dose: 15, water: 250, grind: '65', temp: '95°C', time: '3:00',
+    id: 'v60', name: 'V60', dose: 15, water: 250, grind: '65', temp: '88°C', time: '3:00',
     steps: 'Rinse the filter and warm the cone\nPour 50 g, swirl, and wait until 0:45\nPour to 150 g by 1:15\nPour to 250 g by 1:45, then swirl gently\nLet it drain, finishing around 3:00',
   },
   {
-    id: 'aeropress', name: 'AeroPress', dose: 11, water: 200, grind: '52', temp: '99°C', time: '2:30',
-    steps: 'Set the AeroPress on the cup with a filter in the cap\nPour in all 200 g and rest the plunger on top\nWait until 2:00, then swirl\nWait 30 seconds\nPress gently, all the way down',
+    id: 'aeropress', name: 'AeroPress', dose: 15, water: 250, grind: '52', temp: '88°C', time: '2:30',
+    steps: 'Set the AeroPress on the cup with a filter in the cap\nPour in all 250 g and rest the plunger on top\nWait until 2:00, then swirl\nWait 30 seconds\nPress gently, all the way down',
   },
 ];
 
@@ -61,7 +61,7 @@ export function editRecipe(recipe) {
   const form = h('form', { onsubmit: submit },
     field('Name', 'name', { required: true, placeholder: 'Sunday V60' }),
     h('div.row', {}, field('Coffee (g)', 'dose', amount), field('Water, or espresso in the cup (g)', 'water', amount)),
-    h('div.row', {}, field('Grind', 'grind', { placeholder: '65' }), field('Temperature', 'temp', { placeholder: '95°C' }), field('Time', 'time', { placeholder: '3:00' })),
+    h('div.row', {}, field('Grind', 'grind', { placeholder: '65' }), field('Temperature', 'temp', { placeholder: '88°C' }), field('Time', 'time', { placeholder: '3:00' })),
     h('label', {}, 'Steps, one per line', h('textarea', { name: 'steps', rows: 6, value: recipe?.steps ?? '' })),
     h('footer', {}, h('button.primary', { type: 'submit' }, 'Save recipe'), recipe && button('Delete', remove)));
   openDialog(recipe ? `Edit ${recipe.name}` : 'Add a recipe', form);
