@@ -4,6 +4,7 @@ import { $, button, fit, formatDate, h, iconButton } from './ui.js';
 
 const API = 'https://www.googleapis.com/calendar/v3';
 const DAYS_AHEAD = 7;
+const SHOWN = 4;
 
 // Its state also holds calendars: [{ id, name, colour, on }]
 export const google = createService({
@@ -164,7 +165,7 @@ export function renderEvents(openSettings, openCalendars) {
   const shown = shownEvents();
   const next = pickNext(shown);
   const dayOf = (event) => new Date(Math.max(event.start, midnight)).setHours(0, 0, 0, 0);
-  const rest = shown.filter((event) => event !== next).sort((a, b) => dayOf(a) - dayOf(b));
+  const rest = shown.filter((event) => event !== next).sort((a, b) => dayOf(a) - dayOf(b)).slice(0, next ? SHOWN - 1 : SHOWN);
   const label = (day) => (day === midnight ? 'Today' : new Date(day).toLocaleDateString(navigator.language, { weekday: 'short' }));
   // Only the first event of each day names it.
   const rows = rest.map((event, i) => eventRow(event, i && dayOf(rest[i - 1]) === dayOf(event) ? '' : label(dayOf(event))));
