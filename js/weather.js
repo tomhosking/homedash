@@ -132,6 +132,75 @@ export function localNow(timezone) {
   return new Date().toLocaleString('sv-SE', { timeZone: timezone }).replace(' ', 'T').slice(0, 16);
 }
 
+const CHART_HOURS = 24;
+// Even on a mild day the curve spans this many degrees, so small changes don't look dramatic.
+const MIN_SPAN = 6;
+
+function svg(className, viewBox, markup) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('class', className);
+  el.setAttribute('viewBox', viewBox);
+  el.setAttribute('preserveAspectRatio', 'none');
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = markup;
+  return el;
+}
+
+// A smooth line through evenly spaced points.
+function curve(points) {
+  const at = (i) => points[Math.min(Math.max(i, 0), points.length - 1)];
+  return points.slice(1).reduce((path, [x, y], i) => {
+    const [[x0, y0], [x1, y1], [x3, y3]] = [at(i - 1), at(i), at(i + 2)];
+    const control = [x1 + (x - x0) / 6, y1 + (y - y0) / 6, x - (x3 - x1) / 6, y - (y3 - y1) / 6];
+    return `${path}C${control.map((value) => value.toFixed(1)).join(' ')} ${x} ${y.toFixed(1)}`;
+  }, `M${points[0][0]} ${points[0][1].toFixed(1)}`);
+}
+
+// Temperature as a line, chance of rain as bars, night shaded. Drawn on a 240 by 100 grid, stretched to fit.
+function hourlyChart(hours) {
+  const temps = hours.map((hour) => hour.temp);
+  const middle = (Math.max(...temps) + Math.min(...temps)) / 2;
+  const span = Math.max(Math.max(...temps) - Math.min(...temps), MIN_SPAN);
+  const step = 240 / CHART_HOURS;
+  const height = (temp) => 62 - ((temp - middle) / span) * 48;
+  const line = curve(hours.map((hour, i) => [i * step, height(hour.temp)]));
+  const column = (className, i, width, tall) => {
+    const left = Math.max(i * step - width / 2, 0);
+    const right = Math.min(i * step + width / 2, 240);
+    return `<rect class="${className}" x="${left}" y="${100 - tall}" width="${right - left}" height="${tall}"/>`;
+  };
+  // Clear of the line on both sides, even where it is steep.
+  const labelHeight = (i) => Math.min(...[i - 1, i, i + 1].filter((n) => hours[n]).map((n) => (height(hours[n].temp) + height(hours[i].temp)) / 2));
+
+  const ticks = hours.map((hour, i) => ({ ...hour, i })).filter(({ i }) => i % 4 === 2).map((hour) => {
+    const { text, icon: name } = describe(hour.code, hour.day);
+    const temp = h('b', {}, formatTemp(hour.temp));
+    temp.style.top = `${labelHeight(hour.i)}%`;
+    return h('li', { title: text }, h('span', {}, formatLocal(hour.time)), icon(name), h('div', {}, temp),
+      h('span.chance', {}, hour.chance >= 20 ? `${hour.chance}%` : ''));
+  });
+  return h('div.hourly', {},
+    svg('plot', '0 0 240 100', [
+      ...hours.map((hour, i) => (hour.day ? '' : column('night', i, step + 0.2, 100))),
+      ...hours.map((hour, i) => column('wet', i, step * 0.6, hour.chance * 0.7)),
+      `<path class="line" d="${line}"/><path class="now" d="M0 ${height(hours[0].temp).toFixed(1)}h0"/>`,
+    ].join('')),
+    h('ul', { ariaLabel: 'Next 24 hours' }, ticks));
+}
+
+function dailyRanges(days, todayDate) {
+  const top = Math.max(...days.map((day) => day.max));
+  const span = Math.max(top - Math.min(...days.map((day) => day.min)), MIN_SPAN);
+  return h('ul.daily', { ariaLabel: 'Next days' }, days.map((day) => {
+    const { text, icon: name } = describe(day.code);
+    const weekday = day.date === todayDate ? 'Today' : new Date(`${day.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
+    const bar = h('i');
+    bar.style.top = `${((top - day.max) / span) * 100}%`;
+    bar.style.height = `${((day.max - day.min) / span) * 100}%`;
+    return h('li', { title: text }, h('span', {}, weekday), icon(name), h('div', {}, bar), h('b', {}, formatTemp(day.max)), h('span', {}, formatTemp(day.min)));
+  }));
+}
+
 export function renderWeather(openSettings) {
   const root = $('weather');
   const location = getLocation();
@@ -146,29 +215,19 @@ export function renderWeather(openSettings) {
   }
 
   const nowIso = localNow(weather.timezone);
-  const today = weather.days.find((day) => day.date === nowIso.slice(0, 10));
-  const ahead = weather.hours.filter((hour) => hour.time > nowIso);
+  const todayDate = nowIso.slice(0, 10);
+  const hours = weather.hours.filter((hour) => hour.time.slice(0, 13) >= nowIso.slice(0, 13)).slice(0, CHART_HOURS + 1);
+  const days = weather.days.filter((day) => day.date >= todayDate);
   const current = describe(weather.now.code, weather.now.day);
   const stale = Date.now() - weather.fetchedAt > 2 * 3600e3;
-
-  const hourly = ahead.filter((_, i) => i % 3 === 0).slice(0, 5).map((hour) => {
-    const { text, icon: name } = describe(hour.code, hour.day);
-    return h('li', { title: text }, h('span', {}, formatLocal(hour.time)), icon(name), h('b', {}, formatTemp(hour.temp)),
-      h('span.chance', {}, hour.chance >= 20 ? `${hour.chance}%` : ''));
-  });
-  const daily = weather.days.filter((day) => day.date > nowIso.slice(0, 10)).slice(0, 5).map((day) => {
-    const { text, icon: name } = describe(day.code);
-    const weekday = new Date(`${day.date}T12:00`).toLocaleDateString(navigator.language, { weekday: 'short' });
-    return h('li', { title: text }, h('span', {}, weekday), icon(name), h('b', {}, formatTemp(day.max)), h('span', {}, formatTemp(day.min)));
-  });
 
   root.replaceChildren(
     h('div.current', {}, icon(current.icon), h('strong', {}, formatTemp(weather.now.temp)),
       h('div', {},
         h('p', {}, current.text),
-        h('p.quiet', {}, `Feels like ${formatTemp(weather.now.feels)}${today ? `, high ${formatTemp(today.max)}, low ${formatTemp(today.min)}` : ''}`),
+        h('p.quiet', {}, `Feels like ${formatTemp(weather.now.feels)}`),
         h('p.quiet', {}, stale ? `${location.name}, last updated ${new Date(weather.fetchedAt).toLocaleString(navigator.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : location.name))),
-    h('ul.strip', { ariaLabel: 'Next hours' }, hourly),
-    h('ul.strip', { ariaLabel: 'Next days' }, daily),
+    ...(hours.length > 1 ? [hourlyChart(hours)] : []),
+    ...(days.length ? [dailyRanges(days, todayDate)] : []),
   );
 }
