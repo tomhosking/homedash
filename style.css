@@ -118,8 +118,10 @@ main > *, .bottom > section { min-width: 0; min-height: 0; }
 /* The plot fills the space between the temperatures and the times */
 .hourly { --above: 2.9rem; --plot: 5rem; position: relative; }
 .hourly .plot { position: absolute; top: var(--above); left: 0; width: 100%; height: var(--plot); overflow: visible; border-bottom: 1px solid var(--rule); }
-.plot .wet { fill: var(--blue); opacity: 0.3; stroke: none; shape-rendering: crispEdges; }
-p.wet { position: absolute; top: calc(var(--above) + var(--plot) - 1.6rem); transform: translateX(-50%); font-size: 1.25rem; font-weight: 500; line-height: 1.6rem; white-space: nowrap; }
+.plot .wet { fill: var(--blue); opacity: 0.55; stroke: none; }
+p.wet { position: absolute; top: calc(var(--above) + var(--plot) - 1.5rem); padding: 0 0.4rem; font-size: 1.25rem; font-weight: 500; line-height: 1.5rem; white-space: nowrap; }
+p.before { transform: translateX(-100%); }
+p.over { transform: translateX(-50%); text-shadow: 0 0 0.25rem var(--ground); }
 .plot .fade { fill: var(--ground); opacity: 0.6; stroke: none; }
 .past { opacity: 0.45; }
 .plot path { vector-effect: non-scaling-stroke; }
