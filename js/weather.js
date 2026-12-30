@@ -136,6 +136,7 @@ export function localNow(timezone) {
 const isDaytime = (hour) => hour.time.slice(11) >= '06:00' && hour.time.slice(11) <= '22:00';
 // Even on a mild day the curve spans this many degrees, so small changes don't look dramatic.
 const MIN_SPAN = 6;
+const mayBeWet = (hour) => hour.chance >= 30 || isWet(hour);
 
 function svg(className, viewBox, markup) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -157,23 +158,48 @@ function curve(points) {
   }, `M${points[0][0]} ${points[0][1].toFixed(1)}`);
 }
 
-// Temperature as a line, chance of rain as bars, night shaded and earlier hours faded. Drawn on a 240 by 100 grid,
-// stretched to fit.
+// Each spell of rain or snow still to come: where it starts and ends, and what to call it.
+function wetSpells(hours, from) {
+  const spells = [];
+  hours.forEach((hour, i) => {
+    if (i < from || !mayBeWet(hour)) return;
+    // A dry hour or two in between isn't worth a second label.
+    if (spells.length && i - spells.at(-1).end <= 3) spells.at(-1).end = i;
+    else spells.push({ start: i, end: i });
+  });
+  return spells.map(({ start, end }) => {
+    const wet = hours.slice(start, end + 1).filter(mayBeWet);
+    const name = wet.filter(isSnow).length > wet.length / 2 ? 'snow' : 'rain';
+    return { middle: (start + end) / 2, label: wet.some(isWet) ? name[0].toUpperCase() + name.slice(1) : `Chance of ${name}` };
+  });
+}
+
+// Temperature as a line with earlier hours faded, and the chance of rain still to come as labelled blocks. Drawn on a
+// 240 by 100 grid, stretched to fit. The line stays in the top two thirds, clear of the labels.
 function dayChart(hours, nowIso) {
   const temps = hours.map((hour) => hour.temp);
   const middle = (Math.max(...temps) + Math.min(...temps)) / 2;
   const span = Math.max(Math.max(...temps) - Math.min(...temps), MIN_SPAN);
   const step = 240 / (hours.length - 1);
-  const height = (temp) => 50 - ((temp - middle) / span) * 72;
+  const height = (temp) => 33 - ((temp - middle) / span) * 56;
   const line = curve(hours.map((hour, i) => [i * step, height(hour.temp)]));
-  const column = (className, i, width, tall) => {
-    const left = Math.max(i * step - width / 2, 0);
-    const right = Math.min(i * step + width / 2, 240);
-    return `<rect class="${className}" x="${left}" y="${100 - tall}" width="${right - left}" height="${tall}"/>`;
+  const block = (i, tall) => {
+    const left = Math.max((i - 0.5) * step, past);
+    const right = Math.min((i + 0.5) * step, 240);
+    return `<rect x="${left}" y="${100 - tall}" width="${right - left}" height="${tall}"/>`;
   };
   const isPast = (hour) => hour.time.slice(0, 13) < nowIso.slice(0, 13);
   const now = hours.findIndex((hour) => hour.time.slice(0, 13) === nowIso.slice(0, 13));
   const past = now < 0 ? (isPast(hours.at(-1)) ? 240 : 0) : now * step;
+
+  const next = now < 0 ? (past ? hours.length : 0) : now;
+  const labels = wetSpells(hours, next).map(({ middle, label }) => {
+    const el = h('p.wet', {}, label);
+    // Centred on its block, but kept clear of both ends by about half its own width.
+    const half = `${label.length * 0.3 + 0.2}rem`;
+    el.style.left = `clamp(${half}, ${(middle / (hours.length - 1)) * 100}%, 100% - ${half})`;
+    return el;
+  });
 
   const ticks = hours.filter((hour, i) => i % 4 === 2).map((hour) => {
     const { text, icon: name } = describe(hour.code, hour.day);
@@ -181,11 +207,11 @@ function dayChart(hours, nowIso) {
   });
   return h('div.hourly', {},
     svg('plot', '0 0 240 100', [
-      ...hours.map((hour, i) => (hour.day ? '' : column('night', i, step + 0.2, 100))),
-      ...hours.map((hour, i) => (hour.chance >= 20 ? column('wet', i, step * 0.6, hour.chance * 0.9) : '')),
+      '<g class="wet">', ...hours.map((hour, i) => (i >= next && mayBeWet(hour) ? block(i, Math.max(hour.chance, 30) * 0.9) : '')), '</g>',
       `<path class="line" d="${line}"/><rect class="fade" x="-3" y="-10" width="${past ? past + 3 : 0}" height="110"/>`,
       now < 0 ? '' : `<path class="now" d="M${past} ${height(hours[now].temp).toFixed(1)}h0"/>`,
     ].join('')),
+    labels,
     h('ul', { ariaLabel: 'Today' }, ticks));
 }
 
