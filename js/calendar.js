@@ -138,9 +138,9 @@ function nextEvent(event) {
   const start = new Date(event.start);
   const ongoing = event.start <= Date.now();
   const isToday = start.toDateString() === new Date().toDateString();
-  const when = ongoing ? 'Now' : isToday ? formatDate(start) : `${dayLabel(start)} ${formatDate(start)}`;
+  const when = ongoing ? 'Now' : `${dayLabel(start)} ${formatDate(start)}`;
   const detail = [ongoing ? `until ${formatDate(new Date(event.end))}` : isToday && countdown(event.start), event.place].filter(Boolean).join(', ');
-  return h(`div.next${ongoing ? '.ongoing' : ''}`, {}, h('p.title', {}, event.title), h('p', {}, h('b.when', {}, when), ' ', h('span.quiet', {}, detail)));
+  return h(`div.next${ongoing ? '.ongoing' : ''}`, {}, h('p.title', {}, event.title), h('p.time', {}, h('b.when', {}, when), ' ', h('span.quiet', {}, detail)));
 }
 
 export function renderEvents(openSettings, openCalendars) {
