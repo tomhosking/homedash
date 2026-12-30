@@ -136,12 +136,12 @@ function goodWeather(event, hours) {
   return !hour || !(isWet(hour) || hour.wind > 50 || hour.feels < -8);
 }
 
-// What's still to come on the next day that has anything on, today included.
+// What's still to come over the next week.
 export function getLocalEvents({ nowIso, hours, ages }) {
   const today = nowIso.slice(0, 10);
   const last = addDays(today, DAYS_AHEAD - 1);
   const seen = new Set();
-  const events = [...getVenues().flatMap((venue) => venue.events), ...parkruns(today)]
+  return [...getVenues().flatMap((venue) => venue.events), ...parkruns(today)]
     .filter((event) => !event.off && suitsAges(event, ages) && goodWeather(event, hours))
     .map((event) => {
       const started = event.start.slice(0, 10) < today;
@@ -151,7 +151,6 @@ export function getLocalEvents({ nowIso, hours, ages }) {
     .filter((event) => {
       const key = `${event.title}|${event.start}|${event.place}`.toLowerCase();
       return !seen.has(key) && seen.add(key);
-    });
-  const next = events.map(({ date }) => date).sort()[0];
-  return events.filter(({ date }) => date === next).map((event) => ({ ...event, today: next === today, tomorrow: next === addDays(today, 1) }));
+    })
+    .map((event) => ({ ...event, today: event.date === today, tomorrow: event.date === addDays(today, 1) }));
 }

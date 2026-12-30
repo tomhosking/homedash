@@ -5,9 +5,9 @@ import { $, formatDistance, formatLocal, h, iconButton } from './ui.js';
 import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
 const MINUTES_EACH = 2;
-const ROUND = 6;
-const EVENTS_TODAY = 2;
-const EVENTS_LATER = 1;
+const LOCAL_IDEAS = 6;
+const ENOUGH_IDEAS = 4;
+const EVENTS = 3;
 
 // kind    needs a nearby place of that kind; without it the idea works anywhere
 // ages    youngest and oldest it suits, everyone by default
@@ -108,7 +108,7 @@ const IDEAS = [
 
 // Map data doesn't say who a place is for, so go by the name.
 function suitsPlace(name, [youngest]) {
-  if (youngest < 12 && /surgeon|anatom|whisk|distill|brew|\bgin\b|\bwar\b|prison|police|dungeon|library of\b/i.test(name)) return false;
+  if (youngest < 12 && /surgeon|anatom|whisk|distill|brew|\bgin\b|\bwar\b|prison|police|dungeon|library of\b|universit|napier/i.test(name)) return false;
   return youngest < 3 || !/baby|toddler/i.test(name);
 }
 
@@ -195,7 +195,7 @@ const weighted = (seed, items, weight) => items
   .sort((a, b) => b.rank - a.rank)
   .map(({ item }) => item);
 
-export function suggest({ sky, places, lat, seed, ages, count }) {
+export function suggest({ sky, places, lat, seed, ages }) {
   const calendarMonth = Number(sky.nowIso.slice(5, 7));
   const month = lat < 0 ? ((calendarMonth + 5) % 12) + 1 : calendarMonth;
   const tropical = Math.abs(lat) < 23.5;
@@ -214,11 +214,14 @@ export function suggest({ sky, places, lat, seed, ages, count }) {
     const kind = idea.kind ?? idea.name;
     return !kinds.has(kind) && kinds.add(kind);
   });
-  const outdoor = distinct.filter((idea) => idea.out);
-  const indoor = distinct.filter((idea) => !idea.out);
-  const wanted = Math.min(outdoor.length, Math.max(Math.ceil((count * 2) / 3), count - indoor.length));
-  const chosen = new Set([...outdoor.slice(0, wanted), ...indoor.slice(0, count - wanted)]);
-  return distinct.filter((idea) => chosen.has(idea));
+  const local = distinct.filter((idea) => idea.kind);
+  const outdoor = local.filter((idea) => idea.out);
+  const indoor = local.filter((idea) => !idea.out);
+  const wanted = Math.max(Math.ceil((LOCAL_IDEAS * 2) / 3), LOCAL_IDEAS - indoor.length);
+  const chosen = new Set([...outdoor.slice(0, wanted), ...indoor.slice(0, LOCAL_IDEAS - Math.min(wanted, outdoor.length))]);
+  // Ideas that aren't tied to a place are only there to make up the numbers.
+  const others = distinct.filter((idea) => !idea.kind).slice(0, Math.max(ENOUGH_IDEAS - chosen.size, 0));
+  return [...local.filter((idea) => chosen.has(idea)), ...others];
 }
 
 // Several events can share a title, such as a session run in two places, so take one of each.
@@ -226,8 +229,8 @@ function pickEvents(events, seed) {
   const titles = new Set();
   return weighted(seed, events.map((event) => ({ ...event, name: event.title, text: event.place })), (event) => 1 / (1 + (event.km ?? 0) / 3))
     .filter(({ title }) => !titles.has(title) && titles.add(title))
-    .slice(0, events[0]?.today ? EVENTS_TODAY : EVENTS_LATER)
-    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+    .sort((a, b) => `${a.date}${a.time ?? ''}`.localeCompare(`${b.date}${b.time ?? ''}`))
+    .slice(0, EVENTS);
 }
 
 function eventView(event, [youngest, oldest]) {
@@ -255,17 +258,23 @@ const view = (title, ...detail) => h('div.idea', {}, h('p.title', {}, title), h(
 const minute = () => Math.floor(Date.now() / 60e3);
 const keyOf = (item) => `${item.name ?? item.title}|${item.place ?? item.text}`;
 
-// One suggestion shows at a time. Each round goes through a fresh set of ideas, while events come round again.
+// Two suggestions show at a time: a local event if there is one, with an idea below it, or else two ideas. Each round
+// goes through a fresh set of ideas, while events come round again.
 let round = 0;
 let index = 0;
 let current = null;
 let changedAt = 0;
 
-function getRound({ sky, weather, location, ages }) {
+function getPages({ sky, weather, location, ages }) {
   const seed = `${sky.nowIso.slice(0, 10)}|${round}`;
   const events = pickEvents(getLocalEvents({ nowIso: sky.nowIso, hours: weather.hours, ages }), seed);
-  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages, count: ROUND - events.length });
-  return events[0]?.today ? [...events, ...ideas] : [...ideas, ...events];
+  const ideas = suggest({ sky, places: getPlaces(), lat: location.lat, seed, ages });
+  if (events.length && ideas.length) return ideas.map((idea, i) => [events[i % events.length], idea]);
+  const items = events.length ? events : ideas;
+  const pages = [];
+  for (let i = 0; i < items.length; i += 2) pages.push(items.slice(i, i + 2));
+  // An odd one out at the end is dropped, unless it is all there is.
+  return pages.filter((page, i) => i === 0 || page.length === 2);
 }
 
 export function renderActivities({ skip = false } = {}) {
@@ -273,29 +282,27 @@ export function renderActivities({ skip = false } = {}) {
   const location = getLocation();
   const weather = getWeather();
   const sky = weather && readSky(weather, localNow(weather.timezone));
-  $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show another idea', () => renderActivities({ skip: true }))] : []));
+  $('activities-actions').replaceChildren(...(sky ? [iconButton('shuffle', 'Show more ideas', () => renderActivities({ skip: true }))] : []));
   if (!location || !sky) {
     root.replaceChildren(h('p.empty', {}, location ? 'Waiting for today’s forecast…' : 'Ideas for today, picked for the season, the weather and what’s nearby.'));
     return;
   }
   const { ages } = prefs();
   const context = { sky, weather, location, ages };
-  let items = getRound(context);
-  // The list changes with the weather and the time, so find the current one again rather than trust its position.
-  const at = items.findIndex((item) => keyOf(item) === current);
+  // The last item on a page isn't on any other, so it identifies the page.
+  const isCurrent = (page) => page.length > 0 && keyOf(page.at(-1)) === current;
+  let pages = getPages(context);
+  // The list changes with the weather and the time, so find the current page again rather than trust its position.
+  const at = pages.findIndex(isCurrent);
   if (at >= 0) index = at;
   if (at >= 0 && (skip || minute() - changedAt >= MINUTES_EACH)) index += 1;
-  if (index >= items.length) {
+  if (index >= pages.length) {
     round += 1;
-    items = getRound(context);
-    index = items.length > 1 && keyOf(items[0]) === current ? 1 : 0;
+    pages = getPages(context);
+    index = pages.length > 1 && isCurrent(pages[0]) ? 1 : 0;
   }
-  const item = items[index];
-  if (!item) {
-    root.replaceChildren();
-    return;
-  }
-  if (skip || keyOf(item) !== current) changedAt = minute();
-  current = keyOf(item);
-  root.replaceChildren(item.date ? eventView(item, ages) : ideaView(item, location.name));
+  const page = pages[index] ?? [];
+  if (skip || !isCurrent(page)) changedAt = minute();
+  current = page.length ? keyOf(page.at(-1)) : null;
+  root.replaceChildren(...page.map((item) => (item.date ? eventView(item, ages) : ideaView(item, location.name))));
 }

@@ -145,7 +145,9 @@ p.wet { position: absolute; top: calc(var(--above) + var(--plot) - 1.6rem); tran
 .next { padding-bottom: 1rem; }
 .next .title, .idea .title { font-size: 2.75rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 0.15rem; padding-bottom: 0.1em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .next .when { font-size: inherit; }
-.idea .title { font-size: 2.125rem; margin-bottom: 0; }
+.idea .title { font-size: 1.75rem; line-height: 1.15; margin-bottom: 0; }
+.idea p.quiet { font-size: 1.25rem; }
+.idea + .idea { margin-top: 0.5rem; }
 .events li { display: grid; grid-template-columns: 4.25rem 5.25rem 0.7rem 1fr; column-gap: 0.75rem; align-items: baseline; padding: 0.35rem 0; }
 main:has(#clock small) .events li { grid-template-columns: 4.25rem 6.75rem 0.7rem 1fr; }
 .events li i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--quiet); }
@@ -263,6 +265,8 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   .activities { grid-area: activities; }
   .bottom { grid-area: bottom; }
   .fit { overflow: hidden; }
+  .idea .title { -webkit-line-clamp: 1; }
+  .idea p.quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Safari's close button is 60px by 47px, just below the status bar, so the date moves along to make room */
   .close-button main { padding-top: env(safe-area-inset-top); }
   .close-button .bar { min-height: clamp(47px, env(fullscreen-inset-top, 0px) - env(safe-area-inset-top), 80px); padding-left: calc(80px + 1rem - var(--gutter)); }
@@ -274,7 +278,10 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   #clock:has(small) { font-size: 12.5rem; }
   .long strong { font-size: 6.5rem; }
   .forecast[hidden] ~ .activities { margin-top: calc(-1 * var(--gap)); }
-  .hourly { --plot: 4.5rem; }
+  .hourly { --plot: 4.1rem; }
+  .activities .fit { margin-top: -0.4rem; }
+  .idea .title { font-size: 1.65rem; }
+  .idea + .idea { margin-top: 0.3rem; }
   .bottom { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 3.5rem; }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: portrait) {
@@ -283,7 +290,6 @@ code { font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; 
   #clock { font-size: 9.9rem; }
   #clock:has(small) { font-size: 9rem; }
   .hourly { --plot: 4.5rem; }
-  .idea .title { -webkit-line-clamp: 1; }
   .tomorrow > :first-child { margin-right: 0.5rem; }
   .current { gap: 0.6rem; }
   .current > svg { width: 5rem; height: 5rem; }
