@@ -9,6 +9,7 @@ const LOCAL_IDEAS = 6;
 const ATTRACTIONS = 4;
 const ENOUGH_IDEAS = 4;
 const EVENTS = 3;
+const LISTINGS = 2;
 
 // kind    needs a nearby place of that kind; without it the idea works anywhere
 // ages    youngest and oldest it suits, everyone by default
@@ -254,26 +255,32 @@ function pickLocal(ideas, round, count = LOCAL_IDEAS) {
   return [first.slice(0, 2), rest.slice(0, 1), first.slice(2), rest.slice(1)].flat();
 }
 
-function pickListings(location, [youngest, oldest], date, round) {
+function areaListings(location, [youngest, oldest], date) {
   const listings = AREA_LISTINGS
     .filter(({ lat, lon, km, ages: [from, to] }) => distanceKm(location.lat, location.lon, lat, lon) <= km && youngest <= to && oldest >= from)
     .flatMap(({ items }) => items);
-  return listings.length ? take(weighted(date, listings, () => 1), 1, round) : [];
+  return listings.length ? weighted(date, listings, () => 1) : [];
 }
 
-// Places first. Once it's too late to go to many of them today, tomorrow's join in. Ideas that aren't tied to a place are
-// only there to make up the numbers.
+// Area event listings and places first. Once it's too late to go to many places today, tomorrow's join in.
+// Generic ideas that aren't tied to a place are only there to make up the numbers.
 function suggest({ tomorrow, ...context }) {
   const ideas = rank(context);
-  const listings = pickListings(context.location, context.ages, context.sky.nowIso.slice(0, 10), context.round);
+  const allListings = areaListings(context.location, context.ages, context.sky.nowIso.slice(0, 10));
+  const listings = take(allListings, Math.min(LISTINGS, allListings.length), context.round);
   const wanted = LOCAL_IDEAS - listings.length;
   const today = pickLocal(ideas, context.round, wanted);
   const kinds = new Set(today.map((idea) => idea.kind));
   const later = today.length < ENOUGH_IDEAS && tomorrow
     ? pickLocal(rank({ ...context, sky: tomorrow }).filter((idea) => !kinds.has(idea.kind)), context.round, wanted).slice(0, wanted - today.length)
     : [];
-  const local = [...today, ...later.map((idea) => ({ ...idea, tomorrow: true })), ...listings];
-  return [...local, ...take(ideas.filter((idea) => !idea.kind), Math.max(ENOUGH_IDEAS - local.length, 0), context.round)];
+  const places = [...today, ...later.map((idea) => ({ ...idea, tomorrow: true }))];
+  const local = [listings.slice(0, 1), places.slice(0, 2), listings.slice(1), places.slice(2)].flat();
+  const extraListings = local.length < ENOUGH_IDEAS
+    ? allListings.filter((item) => !listings.includes(item)).slice(0, LOCAL_IDEAS - local.length)
+    : [];
+  const combined = [...local, ...extraListings];
+  return [...combined, ...take(ideas.filter((idea) => !idea.kind), Math.max(ENOUGH_IDEAS - combined.length, 0), context.round)];
 }
 
 // Several events can share a title, such as a session run in two places, so take one of each.
