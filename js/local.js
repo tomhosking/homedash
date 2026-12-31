@@ -9,6 +9,9 @@ const PARKRUN_JUNIOR = 2;
 const PARKRUN_KM = 10;
 // Junior parkruns start at 09:30 on Sundays in the UK and Ireland. Other countries set their own times.
 const PARKRUN_SITES = { 97: 'www.parkrun.org.uk', 42: 'www.parkrun.ie' };
+const AREA_FEEDS = [
+  { key: 'edinburgh', lat: 55.9533, lon: -3.1883, km: 20, url: './data/edinburgh-events.json' },
+];
 
 const CHILDREN = /\b(famil(y|ies)|child(ren)?|kids?|toddlers?|bab(y|ies)|juniors?|storytime|story time|bookbug|rhyme ?time|puppets?|half[- ]term|easter egg|santa)\b/i;
 const NOT_CHILDREN = /\b(adults? only|for adults|over[- ]18s?|18\+|dementia|wedding|webinar|online)\b/i;
@@ -84,6 +87,22 @@ async function fetchParkruns(location) {
     .filter(({ km }) => km <= PARKRUN_KM);
 }
 
+function areaFeedsFor(location) {
+  return location ? AREA_FEEDS.filter(({ lat, lon, km }) => distanceKm(location.lat, location.lon, lat, lon) <= km) : [];
+}
+
+function areaEvents(location) {
+  return areaFeedsFor(location).flatMap(({ key }) => load(`feed:${key}`, { events: [] }).events);
+}
+
+async function fetchAreaFeed(feed) {
+  const response = await fetch(feed.url);
+  if (!response.ok) throw new Error(`Area events failed (${response.status})`);
+  const data = await response.json();
+  if (!Array.isArray(data.events)) throw new Error(`Bad area events at ${feed.url}`);
+  return { fetchedAt: Date.now(), events: data.events };
+}
+
 export async function refreshLocal() {
   const location = getLocation();
   if (!location) return false;
@@ -94,6 +113,15 @@ export async function refreshLocal() {
     save('venues', getVenues().map((known) => (known.host === host ? venue : known)));
     return true;
   }));
+  for (const feed of areaFeedsFor(location)) {
+    const stored = load(`feed:${feed.key}`);
+    if (!stored || Date.now() - stored.fetchedAt > 12 * HOUR) {
+      tasks.push(attempt(`feed|${feed.key}`, async () => {
+        save(`feed:${feed.key}`, await fetchAreaFeed(feed));
+        return true;
+      }));
+    }
+  }
   if (cached?.key !== key || Date.now() - cached.fetchedAt > 7 * 24 * HOUR) {
     tasks.push(attempt(`parkrun|${key}`, async () => {
       const items = await fetchParkruns(location);
@@ -130,18 +158,21 @@ function goodWeather(event, hours) {
 // What's still to come over the next week.
 export function getLocalEvents({ nowIso, hours, ages }) {
   const today = nowIso.slice(0, 10);
+  const tomorrow = addDays(today, 1);
+  const evening = nowIso.slice(11) >= '15:00';
   const last = addDays(today, DAYS_AHEAD - 1);
   const seen = new Set();
-  return [...getVenues().flatMap((venue) => venue.events), ...parkruns(today)]
+  return [...getVenues().flatMap((venue) => venue.events), ...areaEvents(getLocation()), ...parkruns(today)]
     .filter((event) => !event.off && suitsAges(event, ages) && goodWeather(event, hours))
     .map((event) => {
       const started = event.start.slice(0, 10) < today;
-      return { ...event, date: started ? today : event.start.slice(0, 10), time: started || event.allDay ? null : event.start };
+      const date = started ? (evening && event.end.slice(0, 10) >= tomorrow ? tomorrow : today) : event.start.slice(0, 10);
+      return { ...event, date, time: started || event.allDay ? null : event.start };
     })
-    .filter(({ date, time, end }) => date <= last && (time ? time > nowIso : end > nowIso && (date > today || nowIso.slice(11) < '15:00')))
+    .filter(({ date, time, end }) => date <= last && (time ? time > nowIso : end > nowIso && (date > today || !evening)))
     .filter((event) => {
       const key = `${event.title}|${event.start}|${event.place}`.toLowerCase();
       return !seen.has(key) && seen.add(key);
     })
-    .map((event) => ({ ...event, today: event.date === today, tomorrow: event.date === addDays(today, 1) }));
+    .map((event) => ({ ...event, today: event.date === today, tomorrow: event.date === tomorrow }));
 }
