@@ -65,10 +65,22 @@ async function fetchVenue(host) {
   return { host, fetchedAt: Date.now(), events: (data.events ?? []).map(readEvent) };
 }
 
+async function fetchJsonFeed(url, host) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Events feed failed (${response.status})`);
+  const data = await response.json();
+  if (!Array.isArray(data.events)) throw new Error(`No events feed at ${url}`);
+  return { host, url, fetchedAt: Date.now(), events: data.events };
+}
+
 export async function addVenue(address) {
-  const { host } = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`);
+  const parsed = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`);
+  const { host } = parsed;
   const other = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
-  const venue = await fetchVenue(host).catch(() => fetchVenue(other));
+  const hasPath = parsed.pathname.length > 1;
+  const venue = await (hasPath
+    ? fetchJsonFeed(parsed.href, host).catch(() => fetchVenue(host)).catch(() => fetchVenue(other))
+    : fetchVenue(host).catch(() => fetchVenue(other)));
   save('venues', [...getVenues().filter((known) => ![host, other].includes(known.host)), venue]);
 }
 
@@ -108,8 +120,8 @@ export async function refreshLocal() {
   if (!location) return false;
   const key = locationKey();
   const cached = load('parkruns');
-  const tasks = getVenues().filter((venue) => Date.now() - venue.fetchedAt > 12 * HOUR).map(({ host }) => attempt(host, async () => {
-    const venue = await fetchVenue(host);
+  const tasks = getVenues().filter((venue) => Date.now() - venue.fetchedAt > 12 * HOUR).map(({ host, url }) => attempt(host, async () => {
+    const venue = url ? await fetchJsonFeed(url, host) : await fetchVenue(host);
     save('venues', getVenues().map((known) => (known.host === host ? venue : known)));
     return true;
   }));

@@ -274,10 +274,11 @@ def deduplicate(events):
     return out
 
 
-def main():
-    today = date.today()
-    horizon = today + timedelta(days=90)
+def collect_events(today=None, days_ahead=90):
+    today = today or date.today()
+    horizon = today + timedelta(days=days_ahead)
     all_events = []
+    sources = {}
     for name, fn in (
         ("What's On Edinburgh", fetch_whatson),
         ("Primary Times", fetch_primarytimes),
@@ -286,31 +287,31 @@ def main():
     ):
         try:
             found = fn(today)
-            print(f"{name:22s}: {len(found)} events")
+            sources[name] = len(found)
             all_events.extend(found)
         except Exception as err:
-            print(f"{name:22s}: FAILED ({err})")
+            sources[name] = f"error: {err}"
 
-    # Keep events active today or starting within the next 90 days
     filtered = [
         e for e in all_events
         if e["end"][:10] >= today.isoformat() and e["start"][:10] <= horizon.isoformat()
     ]
     events = deduplicate(filtered)
+    return {
+        "updatedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "area": {"lat": 55.9533, "lon": -3.1883, "km": 20},
+        "sources": sources,
+        "events": events,
+    }
+
+
+def main():
+    payload = collect_events()
+    for name, count in payload["sources"].items():
+        print(f"{name:22s}: {count}")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(
-        json.dumps(
-            {
-                "updatedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
-                "area": {"lat": 55.9533, "lon": -3.1883, "km": 20},
-                "events": events,
-            },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Wrote {len(events)} unique upcoming events to {OUT}")
+    OUT.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {len(payload['events'])} unique upcoming events to {OUT}")
 
 
 if __name__ == "__main__":
