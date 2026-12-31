@@ -2,14 +2,8 @@ import { load, save } from './store.js';
 import { $, button, closeDialog, h, icon, openDialog } from './ui.js';
 
 const STARTERS = [
-  {
-    id: 'v60', name: 'V60', dose: 15, water: 250, grind: '65', temp: '88°C', time: '3:00',
-    steps: 'Rinse the filter and warm the cone\nPour 50 g, swirl, and wait until 0:45\nPour to 150 g by 1:15\nPour to 250 g by 1:45, then swirl gently\nLet it drain, finishing around 3:00',
-  },
-  {
-    id: 'aeropress', name: 'AeroPress', dose: 15, water: 250, grind: '52', temp: '88°C', time: '2:30',
-    steps: 'Set the AeroPress on the cup with a filter in the cap\nPour in all 250 g and rest the plunger on top\nWait until 2:00, then swirl\nWait 30 seconds\nPress gently, all the way down',
-  },
+  { id: 'v60', name: 'V60', dose: 15, water: 250, grind: '65', temp: '88°C', time: '3:00' },
+  { id: 'aeropress', name: 'AeroPress', dose: 15, water: 250, grind: '52', temp: '88°C', time: '2:30' },
 ];
 
 const getRecipes = () => load('recipes', STARTERS);
@@ -30,10 +24,8 @@ export function renderCoffee() {
 
 function showRecipe(recipe) {
   const facts = [['Grind', recipe.grind], ['Coffee', `${recipe.dose} g`], ['Water', `${recipe.water} g`], ['Ratio', ratio(recipe)], ['Temperature', recipe.temp], ['Time', recipe.time]];
-  const steps = recipe.steps.split('\n').filter((step) => step.trim());
   openDialog(recipe.name,
     h('dl.facts', {}, facts.filter(([, value]) => value).map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value)))),
-    h('ol.steps', {}, steps.map((step) => h('li', {}, step))),
     h('footer', {}, button('Edit', () => editRecipe(recipe))));
 }
 
@@ -62,7 +54,6 @@ export function editRecipe(recipe) {
     field('Name', 'name', { required: true, placeholder: 'Sunday V60' }),
     h('div.row', {}, field('Coffee (g)', 'dose', amount), field('Water (g)', 'water', amount)),
     h('div.row', {}, field('Grind', 'grind', { placeholder: '65' }), field('Temperature', 'temp', { placeholder: '88°C' }), field('Time', 'time', { placeholder: '3:00' })),
-    h('label', {}, 'Steps, one per line', h('textarea', { name: 'steps', rows: 6, value: recipe?.steps ?? '' })),
     h('footer', {}, h('button.primary', { type: 'submit' }, 'Save recipe'), recipe && button('Delete', remove)));
   openDialog(recipe ? `Edit ${recipe.name}` : 'Add a recipe', form);
 }
