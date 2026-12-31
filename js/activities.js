@@ -1,6 +1,6 @@
 import { ADULT, prefs } from './store.js';
 import { getLocalEvents } from './local.js';
-import { getPlaces } from './places.js';
+import { distanceKm, getPlaces } from './places.js';
 import { $, formatDistance, formatLocal, h, iconButton, link } from './ui.js';
 import { getLocation, getWeather, isSnow, isWet, localNow } from './weather.js';
 
@@ -108,6 +108,22 @@ const IDEAS = [
   { name: 'Plan a summer trip', ages: [14, ADULT], text: 'Something to look forward to', months: [1, 2, 3] },
 ];
 
+// Manual event listing sources for specific areas, shown when the chosen location is within range.
+const AREA_LISTINGS = [
+  {
+    lat: 55.9533, lon: -3.1883, km: 20, ages: [0, 14],
+    items: [
+      { name: 'Check family & kids events', source: 'What’s On Edinburgh', text: 'daily listings', url: 'https://www.whatsoninedinburgh.co.uk/events/family-and-kids/' },
+      { name: 'Browse primary-age events', source: 'Primary Times', text: 'local family listings', url: 'https://www.primarytimes.co.uk/edinburgh/listings/' },
+      { name: 'See kids’ what’s on', source: 'The Buzz Kids', text: 'workshops, theatre and days out', url: 'https://www.thebuzzkids.co.uk/edinburgh/whats-on' },
+      { name: 'Check family events', source: 'Edinburgh247', text: 'exhibitions and shows', url: 'https://edinburgh247.com/event-category/family-events-edinburgh/' },
+      { name: 'Find free & low-cost events', source: 'City of Edinburgh Council', text: 'school holiday activities', url: 'https://www.edinburgh.gov.uk/familyactivities' },
+      { name: 'Browse kids’ event finder', source: 'Kids Event Finder', text: 'local family activities', url: 'https://kidseventfinder.com/edinburgh/' },
+      { name: 'Read local family guides', source: 'Families Online', text: 'seasonal what’s on', url: 'https://familiesonline.co.uk/edinburgh/' },
+    ],
+  },
+];
+
 const kindOf = (idea) => idea.kind ?? idea.name;
 
 // Free to turn up at, so attractions come before them.
@@ -203,7 +219,7 @@ const weighted = (seed, items, weight, key = ({ name, text }) => `${name}|${text
 
 // Ideas for the rest of a day, one for each kind of place. The kinds keep their order all day, so that rounds can work
 // through them, while the places change from round to round.
-function rank({ sky, places, lat, round, ages }) {
+function rank({ sky, places, location: { lat }, round, ages }) {
   const date = sky.nowIso.slice(0, 10);
   const seed = `${date}|${round}`;
   const calendarMonth = Number(sky.nowIso.slice(5, 7));
@@ -227,27 +243,36 @@ function rank({ sky, places, lat, round, ages }) {
 // Each round carries on through the list from where the last one stopped.
 const take = (list, count, round) => Array.from({ length: Math.min(count, list.length) }, (_, i) => list[(round * count + i) % list.length]);
 
-function pickLocal(ideas, round) {
+function pickLocal(ideas, round, count = LOCAL_IDEAS) {
   const local = ideas.filter((idea) => idea.kind);
   const spaces = local.filter((idea) => OPEN_SPACES.includes(idea.kind));
   const attractions = local.filter((idea) => !OPEN_SPACES.includes(idea.kind));
-  const wanted = Math.max(ATTRACTIONS, LOCAL_IDEAS - spaces.length);
+  const wanted = Math.min(count, Math.max(ATTRACTIONS, count - spaces.length));
   const first = take(attractions, wanted, round);
-  const rest = take(spaces, LOCAL_IDEAS - first.length, round);
+  const rest = take(spaces, count - first.length, round);
   // Spread the open spaces out among the attractions.
   return [first.slice(0, 2), rest.slice(0, 1), first.slice(2), rest.slice(1)].flat();
+}
+
+function pickListings(location, [youngest, oldest], date, round) {
+  const listings = AREA_LISTINGS
+    .filter(({ lat, lon, km, ages: [from, to] }) => distanceKm(location.lat, location.lon, lat, lon) <= km && youngest <= to && oldest >= from)
+    .flatMap(({ items }) => items);
+  return listings.length ? take(weighted(date, listings, () => 1), 1, round) : [];
 }
 
 // Places first. Once it's too late to go to many of them today, tomorrow's join in. Ideas that aren't tied to a place are
 // only there to make up the numbers.
 function suggest({ tomorrow, ...context }) {
   const ideas = rank(context);
-  const today = pickLocal(ideas, context.round);
+  const listings = pickListings(context.location, context.ages, context.sky.nowIso.slice(0, 10), context.round);
+  const wanted = LOCAL_IDEAS - listings.length;
+  const today = pickLocal(ideas, context.round, wanted);
   const kinds = new Set(today.map((idea) => idea.kind));
   const later = today.length < ENOUGH_IDEAS && tomorrow
-    ? pickLocal(rank({ ...context, sky: tomorrow }).filter((idea) => !kinds.has(idea.kind)), context.round).slice(0, LOCAL_IDEAS - today.length)
+    ? pickLocal(rank({ ...context, sky: tomorrow }).filter((idea) => !kinds.has(idea.kind)), context.round, wanted).slice(0, wanted - today.length)
     : [];
-  const local = [...today, ...later.map((idea) => ({ ...idea, tomorrow: true }))];
+  const local = [...today, ...later.map((idea) => ({ ...idea, tomorrow: true })), ...listings];
   return [...local, ...take(ideas.filter((idea) => !idea.kind), Math.max(ENOUGH_IDEAS - local.length, 0), context.round)];
 }
 
@@ -275,6 +300,7 @@ function eventView(event, [youngest, oldest]) {
 // What to do comes first, then where or how.
 function ideaView(idea, city) {
   const map = () => `https://www.google.com/maps/search/?${new URLSearchParams({ api: 1, query: `${idea.name}, ${city}` })}`;
+  if (idea.url) return view(idea.name, link(idea.url, idea.source), idea.text && `, ${idea.text}`);
   return idea.kind
     ? view(idea.text, idea.tomorrow && h('b.when', {}, 'Tomorrow'), idea.tomorrow && ', ', link(map(), idea.name), `, ${formatDistance(idea.km)}`)
     : view(idea.name, idea.text);
@@ -297,7 +323,7 @@ function getPages({ sky, weather, location, ages }) {
   const events = pickEvents(getLocalEvents({ nowIso: sky.nowIso, hours: weather.hours, ages }), seed);
   const nextDay = weather.days.find((day) => day.date > sky.nowIso.slice(0, 10))?.date;
   const tomorrow = nextDay && readSky(weather, `${nextDay}T10:00`);
-  const ideas = suggest({ sky, tomorrow, places: getPlaces(), lat: location.lat, round, ages });
+  const ideas = suggest({ sky, tomorrow, places: getPlaces(), location, round, ages });
   if (events.length && ideas.length) return ideas.map((idea, i) => [events[i % events.length], idea]);
   const items = events.length ? events : ideas;
   const pages = [];
