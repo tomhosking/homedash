@@ -4,7 +4,7 @@ A minimal home dashboard, made for an iPad: the time, local weather, upcoming ev
 
 Open it at <https://tomhosking.github.io/homedash/>.
 
-It is a static page with no build step, server or accounts. Settings, recipes, cached events and sign-ins are kept in the browser's local storage, so each device is set up separately.
+It is a static page with no build step or accounts, plus an optional Python API server ([`api/server.py`](api/server.py)) for refreshing local event feeds. Settings, recipes, cached events and sign-ins are kept in the browser's local storage, so each device is set up separately.
 
 ## Set up on an iPad
 
@@ -61,23 +61,26 @@ Ideas come from the list in [`js/activities.js`](js/activities.js). Each one has
 
 ### Local events
 
-The top suggestion takes turns between the next three events in the coming week, so there is time to plan. An event only has to suit someone in the age range, and shows its ages when it doesn't suit everyone.
+The top suggestion takes turns between four upcoming events in the coming week, favouring one-off and short-run events over long-running exhibitions. An event only has to suit someone in the age range, and shows its ages when it doesn't suit everyone.
 
 - **Junior parkruns** within 10 km show automatically in the UK and Ireland, for ages 4 to 14, unless rain or a gale is forecast. They are free, but register first, and check the linked page in case a week is cancelled.
-- **Venues** are added in settings, under **Local events**. This works for websites that use [The Events Calendar](https://theeventscalendar.com/), a common WordPress plugin. To test one, open `https://<website>/wp-json/tribe/events/v1/events`: if you see a page of data rather than an error, it should work. Ages are read from each event's description. For children under 12, events that mention neither ages nor children are left out.
+- **Area event feeds** load automatically when your location is within range (for example, [`data/edinburgh-events.json`](data/edinburgh-events.json) for Edinburgh kids and family listings). You can refresh the bundled file with `python3 scripts/fetch-edinburgh-events.py`, or serve live auto-refreshed events using [`api/server.py`](api/server.py).
+- **Venues and feeds** can be added in settings, under **Local events**. This works for websites that use [The Events Calendar](https://theeventscalendar.com/) WordPress plugin (check `https://<website>/wp-json/tribe/events/v1/events`) as well as direct JSON event API URLs such as a hosted `api/server.py` endpoint (`/api/edinburgh-events`). Ages are read from each event's description; for children under 12, events that mention neither ages nor children are left out.
 
 ## What leaves the browser
 
-homedash has no server of its own, so nothing is sent to one. The browser talks to these services directly:
+Settings, recipes, calendar events and sign-ins stay in the browser's local storage and are never sent to a homedash server. The browser talks to these services directly:
 
 - Your location, rounded to about 1 km, goes to [Open-Meteo](https://open-meteo.com/) for the forecast and to [Overpass](https://overpass-api.de/) for nearby places from [OpenStreetMap](https://www.openstreetmap.org/copyright). **Use my location** also sends it to [BigDataCloud](https://www.bigdatacloud.com/) to look up the town's name.
-- The full list of parkruns is downloaded from [parkrun](https://www.parkrun.com/) and searched in the browser, so your location isn't sent. Venues you add are asked for their events for the next week.
+- The full list of parkruns is downloaded from [parkrun](https://www.parkrun.com/) and searched in the browser, so your location isn't sent. Venues and event API URLs you add are asked for their upcoming events.
 - Calendar and playback requests go directly to Google and Spotify.
 
 ## Run it locally
 
 ```sh
-python3 -m http.server 8000
+python3 api/server.py
 ```
 
-Then open <http://localhost:8000>. To sign in to Google there, add `http://localhost:8000/` as a redirect URI too. Spotify doesn't accept `localhost`, so for that use `http://127.0.0.1:8000/` for both.
+This uses only the Python standard library and serves both the dashboard at <http://localhost:8000> and the auto-refreshing events API (`/api/edinburgh-events`, `/data/edinburgh-events.json`, `POST /api/edinburgh-events/refresh`, `/health`). Set `PORT` or `CACHE_TTL_SECONDS` (default 6 hours) to configure it, or deploy `api/server.py` to any Python host and add its `/api/edinburgh-events` URL under **Settings** > **Local events**.
+
+For static-only serving without live event refreshes, `python3 -m http.server 8000` also works. To sign in to Google locally, add `http://localhost:8000/` as a redirect URI too. Spotify doesn't accept `localhost`, so for that use `http://127.0.0.1:8000/` for both.
